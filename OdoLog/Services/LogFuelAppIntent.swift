@@ -119,6 +119,12 @@ struct MileageIntent: AppIntent {
 struct OdoLogAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
+            intent: OpenDashboardIntent(),
+            phrases: ["Open Dashboard in \(.applicationName)"],
+            shortTitle: "Open Dashboard",
+            systemImageName: "speedometer"
+        )
+        AppShortcut(
             intent: LogFuelAppIntent(),
             phrases: [
                 "Log fuel in \(.applicationName)",

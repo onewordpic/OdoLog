@@ -66,6 +66,12 @@ struct GarageView: View {
                                     .buttonStyle(.plain)
                                     .accessibilityHint("Opens \(vehicle.displayName)")
 
+                                    Button("Dashboard", systemImage: "speedometer") {
+                                        DashboardRouter.shared.open(vehicleID: vehicle.id)
+                                    }
+                                    .labelStyle(.iconOnly)
+                                    .frame(width: 44, height: 44)
+
                                     if vehicle.icon.supportsReserveTap && vehicle.hasReserve {
                                         Button {
                                             toggleReserve(for: vehicle)

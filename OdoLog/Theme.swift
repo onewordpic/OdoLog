@@ -629,6 +629,11 @@ struct VehicleHeroCard: View {
             HStack {
                 Image(systemName: vehicle.icon.systemImage)
                     .font(.title3.weight(.semibold))
+                Button("Dashboard", systemImage: "speedometer") {
+                    DashboardRouter.shared.open(vehicleID: vehicle.id)
+                }
+                .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
                 Text(vehicle.fuelType.title.uppercased())
                     .font(.caption.weight(.bold))
                     .tracking(0.8)

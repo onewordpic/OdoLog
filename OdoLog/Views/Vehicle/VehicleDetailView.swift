@@ -131,6 +131,8 @@ struct VehicleDetailView: View {
                     onOpen: nil
                 )
 
+                DashboardVehicleSettings(vehicle: displayed)
+
                 HStack(spacing: 12) {
                     StatTile(title: "Fuel cost", value: model.fuelCostText, tint: settings.accentColor)
                     StatTile(title: "Distance", value: model.distanceText, tint: settings.accentTertiary)

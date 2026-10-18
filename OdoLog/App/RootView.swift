@@ -47,6 +47,7 @@ struct RootView: View {
                 NavigationStack { SettingsView() }
             }
         }
+        .modifier(DrivingDashboardPresentation(canPresent: !showAddVehicle && logFuelVehicle == nil && reserveVehicle == nil))
         .tint(settings.accentColor)
         .fontDesign(.rounded)
         .tabBarMinimizeBehavior(.onScrollDown)
