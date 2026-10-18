@@ -228,7 +228,9 @@ struct MileageCalculator {
             let included = fills.filter { $0.moment > start.moment && $0.moment <= end.moment }
             let litres = included.reduce(0) { $0 + $1.resolvedLitres }
             let chainBreak = input.chainBreaks.first { $0.moment > start.moment && $0.moment <= end.moment }
-            let reason: DropReason? = included.contains(where: \.wasEdited)
+            let reason: DropReason? = included.contains { !$0.resolvedLitres.isFinite || $0.resolvedLitres <= 0 }
+                ? .missingFuel
+                : included.contains(where: \.wasEdited)
                 ? .editedOrDeletedLog
                 : chainBreak?.reason
             return (

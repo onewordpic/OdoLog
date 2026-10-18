@@ -194,8 +194,10 @@ struct DashboardView: View {
                 }
 
                 if settings.shows(.vehicle) {
-                    if let hero = store.featured ?? store.vehicles.first {
-                        VehicleHeroCard(
+                    if !store.vehicles.isEmpty {
+                        TabView {
+                            ForEach(store.vehicles) { hero in
+                                VehicleHeroCard(
                             vehicle: hero,
                             spend: Format.rupees(store.spend(for: hero.id)),
                             onLogFuel: hero.fuelType.isFuelable ? {
@@ -207,7 +209,14 @@ struct DashboardView: View {
                             onToggleReserve: hero.icon.supportsReserveTap && hero.hasReserve ? {
                                 toggleReserve(for: hero)
                             } : nil
-                        )
+                                )
+                                .padding(.horizontal, 2)
+                                .tag(hero.id)
+                            }
+                        }
+                        .tabViewStyle(.page(indexDisplayMode: store.vehicles.count > 1 ? .always : .never))
+                        .frame(height: 260)
+                        .accessibilityLabel("Vehicle cards")
                     } else {
                         DashCard {
                             VStack(alignment: .leading, spacing: 12) {
