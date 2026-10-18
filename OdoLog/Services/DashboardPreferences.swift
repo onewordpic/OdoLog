@@ -16,7 +16,7 @@ final class DashboardPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        theme = defaults.string(forKey: "dashboard.theme").flatMap(DashboardTheme.init(rawValue:)) ?? .neonCyan
+        theme = defaults.string(forKey: "dashboard.theme").flatMap(DashboardTheme.init(rawValue:)) ?? .dark
         selectedVehicleID = defaults.string(forKey: "dashboard.vehicle").flatMap(UUID.init(uuidString:))
     }
 

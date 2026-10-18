@@ -71,7 +71,7 @@ nonisolated struct DashboardFuelEstimate: Equatable {
     let litres: Double
     let rangeKm: Double
     let fraction: Double
-    var level: Level { fraction <= 0.1 ? .critical : fraction <= 0.25 ? .low : .normal }
+    var level: Level { fraction < 0.1 ? .critical : fraction < 0.25 ? .low : .normal }
 
     static func calculate(capacity: Double?, kmPerLitre: Double?, fullFill: DashboardOdometer?,
                           manual: DashboardOdometer?, gps: DashboardOdometer?) -> Self? {
@@ -91,13 +91,7 @@ nonisolated struct DashboardFuelEstimate: Equatable {
 }
 
 nonisolated enum DashboardTheme: String, CaseIterable, Identifiable {
-    case neonCyan, amberRetro, stealth
+    case dark, dim
     var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .neonCyan: "Neon Cyan"
-        case .amberRetro: "Amber Retro"
-        case .stealth: "Stealth"
-        }
-    }
+    var title: String { self == .dark ? "Dark" : "Dim" }
 }
