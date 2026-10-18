@@ -67,24 +67,3 @@ final class BLEOBDProvider: OBDProvider {
     }
 }
 
-nonisolated struct AccessoryColor: Equatable, Sendable {
-    let red: UInt8
-    let green: UInt8
-    let blue: UInt8
-}
-
-protocol AccessoryController {
-    func turnOn() async throws
-    func turnOff() async throws
-    func setColor(_ color: AccessoryColor) async throws
-}
-
-struct IRBlasterController: AccessoryController {
-    let endpoint: URL
-
-    func turnOn() async throws { throw CarModeError.notImplemented }
-    func turnOff() async throws { throw CarModeError.notImplemented }
-    func setColor(_ color: AccessoryColor) async throws { throw CarModeError.notImplemented }
-    // TODO: Define local HTTP device API, authentication, IR codes, local-network
-    // permission, timeout/retry semantics and injectable transport. No requests yet.
-}
