@@ -198,17 +198,17 @@ struct DashboardView: View {
                         TabView {
                             ForEach(store.vehicles) { hero in
                                 VehicleHeroCard(
-                            vehicle: hero,
-                            spend: Format.rupees(store.spend(for: hero.id)),
-                            onLogFuel: hero.fuelType.isFuelable ? {
-                                LogFuelPerformance.tapFired()
-                                logFuelVehicle = hero
-                            } : nil,
-                            onOpen: { openVehicle = hero },
-                            isOnReserve: store.reserveOdo(for: hero.id) != nil,
-                            onToggleReserve: hero.icon.supportsReserveTap && hero.hasReserve ? {
-                                toggleReserve(for: hero)
-                            } : nil
+                                    vehicle: hero,
+                                    spend: Format.rupees(store.spend(for: hero.id)),
+                                    onLogFuel: hero.fuelType.isFuelable ? {
+                                        LogFuelPerformance.tapFired()
+                                        logFuelVehicle = hero
+                                    } : nil,
+                                    onOpen: { openVehicle = hero },
+                                    isOnReserve: store.reserveOdo(for: hero.id) != nil,
+                                    onToggleReserve: hero.icon.supportsReserveTap && hero.hasReserve ? {
+                                        toggleReserve(for: hero)
+                                    } : nil
                                 )
                                 .padding(.horizontal, 2)
                                 .tag(hero.id)

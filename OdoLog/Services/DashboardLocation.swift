@@ -5,7 +5,7 @@ import Observation
 @MainActor
 @Observable
 final class DashboardLocation: NSObject, CLLocationManagerDelegate {
-    private let manager = CLLocationManager()
+    private let manager: CLLocationManager
     private(set) var filter = DashboardSpeedFilter()
     private(set) var authorization: CLAuthorizationStatus = .notDetermined
     private(set) var gpsOdometer: DashboardOdometer?
@@ -14,7 +14,8 @@ final class DashboardLocation: NSObject, CLLocationManagerDelegate {
     private let vehicleID: UUID
     private let preferences: DashboardPreferences
 
-    init(vehicleID: UUID, preferences: DashboardPreferences = .shared) {
+    init(vehicleID: UUID, preferences: DashboardPreferences = .shared, manager: CLLocationManager = CLLocationManager()) {
+        self.manager = manager
         self.vehicleID = vehicleID
         self.preferences = preferences
         gpsOdometer = preferences.gpsOdometer(for: vehicleID)
