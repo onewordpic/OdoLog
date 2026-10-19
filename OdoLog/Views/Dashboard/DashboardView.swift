@@ -197,25 +197,31 @@ struct DashboardView: View {
                     if !store.vehicles.isEmpty {
                         TabView {
                             ForEach(store.vehicles) { hero in
-                                VehicleHeroCard(
-                                    vehicle: hero,
-                                    spend: Format.rupees(store.spend(for: hero.id)),
-                                    onLogFuel: hero.fuelType.isFuelable ? {
-                                        LogFuelPerformance.tapFired()
-                                        logFuelVehicle = hero
-                                    } : nil,
-                                    onOpen: { openVehicle = hero },
-                                    isOnReserve: store.reserveOdo(for: hero.id) != nil,
-                                    onToggleReserve: hero.icon.supportsReserveTap && hero.hasReserve ? {
-                                        toggleReserve(for: hero)
-                                    } : nil
-                                )
+                                VStack(spacing: 12) {
+                                    VehicleHeroCard(
+                                        vehicle: hero,
+                                        spend: Format.rupees(store.spend(for: hero.id)),
+                                        onLogFuel: hero.fuelType.isFuelable ? {
+                                            LogFuelPerformance.tapFired()
+                                            logFuelVehicle = hero
+                                        } : nil,
+                                        onOpen: { openVehicle = hero },
+                                        isOnReserve: store.reserveOdo(for: hero.id) != nil,
+                                        onToggleReserve: hero.icon.supportsReserveTap && hero.hasReserve ? {
+                                            toggleReserve(for: hero)
+                                        } : nil
+                                    )
+                                    OdoPrimaryButton(title: "Open Dashboard", systemImage: "speedometer") {
+                                        DashboardRouter.shared.open(vehicleID: hero.id)
+                                    }
+                                }
                                 .padding(.horizontal, 2)
+                                .padding(.bottom, 28)
                                 .tag(hero.id)
                             }
                         }
                         .tabViewStyle(.page(indexDisplayMode: store.vehicles.count > 1 ? .always : .never))
-                        .frame(height: 260)
+                        .frame(height: 340)
                         .accessibilityLabel("Vehicle cards")
                     } else {
                         DashCard {
