@@ -13,9 +13,19 @@ struct DrivingDashboardDisplay: View {
     @Binding var keepScreenOn: Bool
     let onLogFuel: () -> Void
     let onClose: () -> Void
+    // Live engine and motion data (OBD + phone sensors). All optional.
+    var gear: String? = nil
+    var rpm: Double? = nil
+    var gForce: (lon: Double, lat: Double)? = nil
+    var peakG: (accel: Double, brake: Double, lateral: Double)? = nil
+    var obdStatus: String? = nil
+    var onConnectOBD: (() -> Void)? = nil
+    var onZeroMotion: (() -> Void)? = nil
+
+    private let lime = OdoPalette.lime
 
     private var primary: Color {
-        theme == .dark ? .white : Color(red: 0.70, green: 0.67, blue: 0.61)
+        theme == .dark ? .white : Color(red: 0.62, green: 0.66, blue: 0.58)
     }
     private let muted = Color(white: 0.55)
 
@@ -30,6 +40,7 @@ struct DrivingDashboardDisplay: View {
                             speedPanel(size: min(140, geometry.size.height * 0.4))
                                 .frame(maxWidth: .infinity)
                             VStack(alignment: .leading, spacing: 24) {
+                                drivePanel
                                 fuelPanel
                                 tripAndLog
                             }
@@ -37,8 +48,9 @@ struct DrivingDashboardDisplay: View {
                         }
                         .frame(maxHeight: .infinity)
                     } else {
-                        speedPanel(size: min(180, geometry.size.width * 0.47))
+                        speedPanel(size: min(170, geometry.size.width * 0.44))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        drivePanel
                         fuelPanel
                         Spacer(minLength: 24)
                         tripAndLog
@@ -96,6 +108,68 @@ struct DrivingDashboardDisplay: View {
         }
     }
 
+    /// Gear, RPM and g-force row.
+    private var drivePanel: some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .center, spacing: 18) {
+                VStack(spacing: 2) {
+                    Text(gear ?? "–")
+                        .font(.system(size: 64, weight: .light, design: .rounded))
+                        .foregroundStyle(gear == nil ? muted : lime)
+                        .contentTransition(.numericText())
+                        .frame(minWidth: 56)
+                    label("GEAR")
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Gear")
+                .accessibilityValue(gear ?? "Unknown")
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(rpm.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—")
+                            .font(.title.weight(.light)).monospacedDigit()
+                            .contentTransition(.numericText())
+                        label("RPM")
+                    }
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(muted.opacity(0.2))
+                            Capsule().fill((rpm ?? 0) > 4000 ? OdoPalette.coral : lime)
+                                .frame(width: geo.size.width * min((rpm ?? 0) / 5000, 1))
+                        }
+                    }
+                    .frame(height: 4)
+                }
+                .frame(maxWidth: .infinity)
+
+                GMeter(lon: gForce?.lon, lat: gForce?.lat, tint: lime, muted: muted)
+                    .frame(width: 92, height: 92)
+                    .onTapGesture(count: 2) { onZeroMotion?() }
+                    .accessibilityHint("Double tap while stopped to zero")
+            }
+            HStack {
+                if let peakG {
+                    Text("Peak  +\(peakG.accel, specifier: "%.2f")g  \(peakG.brake, specifier: "%.2f")g  ↔ \(peakG.lateral, specifier: "%.2f")g")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(muted)
+                }
+                Spacer()
+                if let obdStatus {
+                    if let onConnectOBD {
+                        Button(action: onConnectOBD) {
+                            Label(obdStatus, systemImage: "dot.radiowaves.left.and.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(lime)
+                                .frame(minHeight: 44)
+                        }
+                    } else {
+                        Text(obdStatus).font(.caption).foregroundStyle(muted)
+                    }
+                }
+            }
+        }
+    }
+
     private var fuelPanel: some View {
         VStack(alignment: .leading, spacing: 14) {
             label("FUEL · ESTIMATE")
@@ -134,7 +208,7 @@ struct DrivingDashboardDisplay: View {
     private var fuelColor: Color {
         guard let fuel else { return primary }
         switch fuel.level {
-        case .normal: return primary
+        case .normal: return lime
         case .low: return Color(red: 0.9, green: 0.62, blue: 0.2)
         case .critical: return Color(red: 0.95, green: 0.25, blue: 0.2)
         }
@@ -155,7 +229,7 @@ struct DrivingDashboardDisplay: View {
                     .contentShape(Rectangle())
             }
             .disabled(!canLogFuel)
-            .foregroundStyle(canLogFuel ? primary : muted)
+            .foregroundStyle(canLogFuel ? lime : muted)
             .accessibilityHint("Available with a GPS fix at five kilometres per hour or less.")
         }
     }
@@ -198,3 +272,44 @@ private struct DashboardPreview: View {
 #Preview("Portrait", traits: .fixedLayout(width: 393, height: 759)) { DashboardPreview() }
 #Preview("Landscape", traits: .fixedLayout(width: 759, height: 350)) { DashboardPreview() }
 #Preview("Small iPhone", traits: .fixedLayout(width: 320, height: 548)) { DashboardPreview() }
+
+
+/// Friction-circle g-meter. The dot shows the force you feel: it moves forward when
+/// braking, back when accelerating, and outward in a corner.
+struct GMeter: View {
+    let lon: Double?
+    let lat: Double?
+    let tint: Color
+    let muted: Color
+    private let maxG = 0.6
+
+    var body: some View {
+        GeometryReader { geo in
+            let r = min(geo.size.width, geo.size.height) / 2
+            let x = -(lat ?? 0) / maxG * r
+            let y = (lon ?? 0) / maxG * r
+            let clamp = { (v: Double) in min(max(v, -r), r) }
+            ZStack {
+                Circle().stroke(muted.opacity(0.35), lineWidth: 1)
+                Circle().stroke(muted.opacity(0.2), lineWidth: 1).frame(width: r, height: r)
+                Rectangle().fill(muted.opacity(0.2)).frame(width: 1)
+                Rectangle().fill(muted.opacity(0.2)).frame(height: 1)
+                if lon != nil {
+                    Circle().fill(tint)
+                        .frame(width: 12, height: 12)
+                        .shadow(color: tint.opacity(0.7), radius: 6)
+                        .offset(x: clamp(x), y: clamp(y))
+                        .animation(.linear(duration: 0.08), value: x + y)
+                }
+                Text(String(format: "%.2fg", hypot(lon ?? 0, lat ?? 0)))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(muted)
+                    .offset(y: r * 0.62)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("G-force")
+        .accessibilityValue(String(format: "%.2f g", hypot(lon ?? 0, lat ?? 0)))
+    }
+}

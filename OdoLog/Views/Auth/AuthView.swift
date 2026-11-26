@@ -45,7 +45,7 @@ struct AuthView: View {
                                 .font(.headline)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 14)
-                                .foregroundStyle(.white)
+                                .foregroundStyle(settings.onAccent)
                                 .background(settings.accentColor, in: Capsule())
                         }
                         .buttonStyle(.plain)
@@ -125,7 +125,7 @@ struct AuthView: View {
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(settings.onAccent)
                             .background(settings.accentColor.opacity(canSubmitEmail ? 1 : 0.4), in: Capsule())
                         }
                         .buttonStyle(.plain)

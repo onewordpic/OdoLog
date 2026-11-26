@@ -33,72 +33,30 @@ struct RootView: View {
     @State private var reserveOdoError: String?
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            Tab("Log", systemImage: "house.fill", value: AppTab.log) {
-                NavigationStack { DashboardView() }
+        // Every tab stays alive (keeps its scroll and navigation state); only the selected
+        // one is visible and interactive.
+        ZStack {
+            page(.log) { NavigationStack { DashboardView() } }
+            page(.analytics) { NavigationStack { AnalyticsView() } }
+            page(.obd) { NavigationStack { OBDView() } }
+            page(.garage) { GarageView() }
+            page(.settings) { NavigationStack { SettingsView() } }
+        }
+        .overlay(alignment: .bottom) {
+            PillTabBar(tabs: [
+                (AppTab.log, "house.fill", "Home"),
+                (AppTab.analytics, "chart.bar.fill", "Analytics"),
+                (AppTab.obd, "gauge.with.dots.needle.67percent", "OBD"),
+                (AppTab.garage, "car.fill", "Garage"),
+                (AppTab.settings, "gearshape.fill", "Settings"),
+            ], selection: $selectedTab) {
+                logFuelButton
             }
-            Tab("Analytics", systemImage: "chart.line.uptrend.xyaxis", value: AppTab.analytics) {
-                NavigationStack { AnalyticsView() }
-            }
-            Tab("OBD", systemImage: "gauge.with.dots.needle.67percent", value: AppTab.obd) {
-                NavigationStack { OBDView() }
-            }
-            Tab("Garage", systemImage: "car.fill", value: AppTab.garage) {
-                GarageView()
-            }
-            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
-                NavigationStack { SettingsView() }
-            }
+            .padding(.bottom, 4)
         }
         .modifier(DrivingDashboardPresentation(canPresent: !showAddVehicle && logFuelVehicle == nil && reserveVehicle == nil))
         .modifier(VehicleCareObserver())
         .tint(settings.accentColor)
-        .fontDesign(.rounded)
-        .tabBarMinimizeBehavior(.onScrollDown)
-        .applyAmoledTabBar(settings.usesAmoled)
-        .toolbarBackground(.visible, for: .tabBar)
-        .tabViewBottomAccessory {
-            Button(action: {
-                LogFuelPerformance.tapFired()
-                startLogFuel()
-            }) {
-                Image(systemName: "fuelpump.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(LogFuelButtonStyle())
-            .accessibilityLabel("Log fuel")
-            .accessibilityHint("Opens the last filled vehicle. Long press to choose another.")
-            .contextMenu {
-                if store.fuelableVehicles.isEmpty {
-                    Button("Add vehicle", systemImage: "plus") {
-                        selectedTab = .log
-                        showAddVehicle = true
-                    }
-                } else {
-                    ForEach(store.fuelableVehicles) { vehicle in
-                        Button("Log fuel for \(vehicle.displayName)", systemImage: "fuelpump.fill") {
-                            selectedTab = .log
-                            logFuelVehicle = vehicle
-                        }
-                        if vehicle.icon.supportsReserveTap && vehicle.hasReserve {
-                            if store.reserveOdo(for: vehicle.id) != nil {
-                                Button("Clear reserve for \(vehicle.displayName)", systemImage: "fuelpump") {
-                                    store.clearReserveWithoutRefuel(
-                                        for: vehicle.id,
-                                        at: store.lastOdo(for: vehicle.id)
-                                    )
-                                }
-                            } else {
-                                Button("Set reserve for \(vehicle.displayName)", systemImage: "exclamationmark.fuelpump.fill") {
-                                    beginReservePrompt(for: vehicle)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
         .background { DashBackdrop() }
         .onAppear {
             KeyboardDismisser.shared.install()
@@ -177,6 +135,57 @@ struct RootView: View {
                 }
             }
             .presentationDetents([.medium])
+        }
+    }
+
+    private func page<Content: View>(_ tab: AppTab, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            // Keep the last row of every screen clear of the floating tab bar.
+            .safeAreaPadding(.bottom, 70)
+            .opacity(selectedTab == tab ? 1 : 0)
+            .allowsHitTesting(selectedTab == tab)
+            .accessibilityHidden(selectedTab != tab)
+    }
+
+    private var logFuelButton: some View {
+        Button(action: {
+            LogFuelPerformance.tapFired()
+            startLogFuel()
+        }) {
+            Image(systemName: "fuelpump.fill")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(settings.onAccent)
+                .frame(width: 58, height: 58)
+                .background(settings.accentColor, in: Circle())
+        }
+        .buttonStyle(LogFuelButtonStyle())
+        .accessibilityLabel("Log fuel")
+        .accessibilityHint("Opens the last filled vehicle. Long press to choose another.")
+        .contextMenu {
+            if store.fuelableVehicles.isEmpty {
+                Button("Add vehicle", systemImage: "plus") {
+                    selectedTab = .log
+                    showAddVehicle = true
+                }
+            } else {
+                ForEach(store.fuelableVehicles) { vehicle in
+                    Button("Log fuel for \(vehicle.displayName)", systemImage: "fuelpump.fill") {
+                        selectedTab = .log
+                        logFuelVehicle = vehicle
+                    }
+                    if vehicle.icon.supportsReserveTap && vehicle.hasReserve {
+                        if store.reserveOdo(for: vehicle.id) != nil {
+                            Button("Clear reserve for \(vehicle.displayName)", systemImage: "fuelpump") {
+                                store.clearReserveWithoutRefuel(for: vehicle.id, at: store.lastOdo(for: vehicle.id))
+                            }
+                        } else {
+                            Button("Set reserve for \(vehicle.displayName)", systemImage: "exclamationmark.fuelpump.fill") {
+                                beginReservePrompt(for: vehicle)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

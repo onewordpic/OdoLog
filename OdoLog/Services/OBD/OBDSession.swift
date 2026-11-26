@@ -54,6 +54,12 @@ final class OBDSession {
     @ObservationIgnored private var lastSample: Date?
     @ObservationIgnored private var busy = false
     @ObservationIgnored private var fuelType: FuelType = .petrol
+    @ObservationIgnored private var gears = GearEstimator()
+    @ObservationIgnored private var gearSamplesSinceSave = 0
+
+    /// Estimated gear from speed ÷ RPM, learned per vehicle ("N" when coasting/idle).
+    var gear: String? { gears.gear(speed: values[.speed], rpm: values[.rpm]) }
+    var learnedGearCount: Int { gears.learnedGearCount }
 
     /// Fast PIDs every cycle; slow ones every few cycles.
     private let fastPIDs: [PID] = [.speed, .rpm, .throttle, .engineLoad, .maf, .fuelRate]
@@ -74,6 +80,14 @@ final class OBDSession {
         }
     }
 
+    /// Reconnects to the adapter used last time, without scanning.
+    func reconnectLast(vehicle: Vehicle?) async {
+        guard let id = ble.lastAdapterId else { return }
+        await connect(DiscoveredAdapter(id: id, name: "OBD adapter", rssi: 0), vehicle: vehicle)
+    }
+
+    var canReconnect: Bool { ble.lastAdapterId != nil }
+
     func connectDemo(vehicle: Vehicle?) async {
         status = .connecting("Demo adapter")
         let odo = vehicle.flatMap { store?.lastOdo(for: $0.id) } ?? 24_816
@@ -84,6 +98,7 @@ final class OBDSession {
         adapterName = transport.name
         vehicleId = vehicle?.id
         fuelType = vehicle?.fuelType ?? .petrol
+        gears = vehicle.map { GearEstimator.load(for: $0.id) } ?? GearEstimator()
         status = .initializing
         let elm = ELM327(transport: transport)
         do {
@@ -102,6 +117,7 @@ final class OBDSession {
     }
 
     func disconnect() {
+        if let id = vehicleId { gears.save(for: id) }
         pollTask?.cancel()
         pollTask = nil
         elm?.transport.disconnect()
@@ -139,11 +155,22 @@ final class OBDSession {
                     if cycle % 5 == 0, !elm.isSupported(.moduleVoltage), let v = await elm.batteryVoltage() {
                         self.values[.moduleVoltage] = v
                     }
+                    self.learnGear()
                     self.integrateDrive()
                     cycle += 1
                 }
                 try? await Task.sleep(for: .milliseconds(150))
             }
+        }
+    }
+
+    private func learnGear() {
+        guard let speed = values[.speed], let rpm = values[.rpm] else { return }
+        gears.learn(speed: speed, rpm: rpm, throttle: values[.throttle])
+        gearSamplesSinceSave += 1
+        if gearSamplesSinceSave >= 100, let id = vehicleId {
+            gears.save(for: id)
+            gearSamplesSinceSave = 0
         }
     }
 
@@ -160,10 +187,11 @@ final class OBDSession {
         if let rate = values[.fuelRate] {
             d.fuelLitres += rate * dt / 3600
             d.hasFuelData = true
-        } else if let maf = values[.maf], fuelType == .petrol || fuelType == .diesel {
-            // Stoichiometric estimate: grams of air ÷ air-fuel ratio ÷ fuel density.
-            let (afr, density) = fuelType == .diesel ? (14.5, 832.0) : (14.7, 745.0)
-            d.fuelLitres += maf / afr / density * dt
+        } else if let maf = values[.maf], fuelType == .petrol {
+            // Petrol runs near stoichiometric: grams of air ÷ 14.7 ÷ 745 g/L.
+            // Diesels run lean with a varying air-fuel ratio, so air flow can't give fuel
+            // for them; without the fuel-rate PID their fuel comes from distance and km/L.
+            d.fuelLitres += maf / 14.7 / 745 * dt
             d.hasFuelData = true
         }
         drive = d

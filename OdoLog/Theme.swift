@@ -5,6 +5,12 @@ enum OdoPalette {
     static let terracotta = Color(red: 232 / 255, green: 92 / 255, blue: 65 / 255)
     static let terracottaDeep = Color(red: 196 / 255, green: 68 / 255, blue: 46 / 255)
     static let ink = Color(red: 28 / 255, green: 26 / 255, blue: 24 / 255)
+    /// Signature theme: lime on true black, coral for stop/danger, amber for warnings.
+    static let lime = Color(red: 0.722, green: 0.945, blue: 0.545)
+    static let coral = Color(red: 0.95, green: 0.55, blue: 0.51)
+    static let amber = Color(red: 0.98, green: 0.78, blue: 0.40)
+    static let cardDark = Color(white: 0.09)
+    static let cardRaisedDark = Color(white: 0.13)
     static let mint = terracotta
     static let mintInk = ink
 
@@ -104,7 +110,7 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         case .mint: Color(red: 0.05, green: 0.64, blue: 0.51)
         case .teal: Color(red: 0.02, green: 0.59, blue: 0.65)
         case .green: Color(red: 0.20, green: 0.62, blue: 0.33)
-        case .lime: Color(red: 0.52, green: 0.74, blue: 0.12)
+        case .lime: OdoPalette.lime
         case .sky: Color(red: 0.02, green: 0.53, blue: 0.82)
         case .blue: Color(red: 0.05, green: 0.40, blue: 0.92)
         case .indigo: Color(red: 0.37, green: 0.42, blue: 0.88)
@@ -127,7 +133,7 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         case .mint: Color(red: 0.45, green: 0.32, blue: 0.88)
         case .teal: Color(red: 0.92, green: 0.45, blue: 0.22)
         case .green: Color(red: 0.95, green: 0.55, blue: 0.15)
-        case .lime: Color(red: 0.35, green: 0.35, blue: 0.90)
+        case .lime: OdoPalette.coral
         case .sky: Color(red: 0.95, green: 0.55, blue: 0.15)
         case .blue: Color(red: 0.98, green: 0.55, blue: 0.20)
         case .indigo: Color(red: 0.12, green: 0.72, blue: 0.62)
@@ -191,7 +197,7 @@ final class AppSettings {
     }
 
     func cardColor(for scheme: ColorScheme) -> Color {
-        if usesAmoled { return Color(white: 0.07) }
+        if usesAmoled { return OdoPalette.cardDark }
         return scheme == .dark ? Color(red: 0.16, green: 0.15, blue: 0.14) : .white
     }
 
@@ -201,6 +207,13 @@ final class AppSettings {
 
     var accentColor: Color {
         accent == .custom ? Color(hex: customAccentHex) ?? OdoPalette.terracotta : accent.color
+    }
+
+    /// Text/icon colour for content placed on the accent colour.
+    var onAccent: Color {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(accentColor).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return 0.299 * r + 0.587 * g + 0.114 * b > 0.6 ? .black : .white
     }
 
     var accentTertiary: Color {
@@ -231,9 +244,9 @@ final class AppSettings {
     }
 
     init() {
-        appearance = AppearanceChoice(rawValue: UserDefaults.standard.string(forKey: "odolog.appearance") ?? "") ?? .light
+        appearance = AppearanceChoice(rawValue: UserDefaults.standard.string(forKey: "odolog.appearance") ?? "") ?? .amoled
         let savedAccent = UserDefaults.standard.string(forKey: "odolog.accent") ?? ""
-        accent = AccentChoice(rawValue: savedAccent) ?? .coral
+        accent = AccentChoice(rawValue: savedAccent) ?? .lime
         customAccentHex = UserDefaults.standard.string(forKey: "odolog.customAccentHex") ?? "#E85C41"
         if UserDefaults.standard.object(forKey: "odolog.liquidGlassEnabled") != nil {
             liquidGlass = UserDefaults.standard.bool(forKey: "odolog.liquidGlassEnabled")
@@ -254,11 +267,17 @@ final class AppSettings {
             defaultVehicleId = nil
         }
         hideSyncGaragePrompt = UserDefaults.standard.bool(forKey: "odolog.hideSyncGaragePrompt")
+        // One-time switch to the lime-on-black theme for installs that had the old default.
+        if !UserDefaults.standard.bool(forKey: "odolog.theme.limeV1") {
+            appearance = .amoled
+            accent = .lime
+            UserDefaults.standard.set(true, forKey: "odolog.theme.limeV1")
+        }
     }
 
     func resetToDefaults() {
-        appearance = .light
-        accent = .coral
+        appearance = .amoled
+        accent = .lime
         customAccentHex = "#E85C41"
         liquidGlass = false
         remindersEnabled = false
@@ -351,8 +370,8 @@ private struct DashShadowModifier: ViewModifier {
 }
 
 struct DashCard<Content: View>: View {
-    var padding: CGFloat = 20
-    var radius: CGFloat = 28
+    var padding: CGFloat = 18
+    var radius: CGFloat = 22
     @ViewBuilder var content: () -> Content
     @Environment(\.colorScheme) private var scheme
     @Environment(AppSettings.self) private var settings
@@ -366,6 +385,9 @@ struct DashCard<Content: View>: View {
                 shape.fill(settings.cardColor(for: scheme))
             }
             .clipShape(shape)
+            .overlay {
+                if scheme == .dark { shape.strokeBorder(Color.white.opacity(0.07)) }
+            }
             .dashShadow()
     }
 }
@@ -419,40 +441,29 @@ struct StatTile: View {
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Circle().fill(tint).frame(width: 6, height: 6)
                 Text(title)
-                    .font(.caption.weight(.semibold))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
-                Spacer()
-                Circle()
-                    .fill(tint.gradient)
-                    .frame(width: 8, height: 8)
             }
             Text(value)
-                .font(.title2.weight(.bold))
-                .minimumScaleFactor(0.7)
+                .font(.system(size: 22, weight: .medium, design: .rounded).monospacedDigit())
+                .minimumScaleFactor(0.6)
                 .lineLimit(1)
             if let caption {
                 Text(caption)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.tertiary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(settings.cardColor(for: scheme))
-                .overlay(alignment: .top) {
-                    LinearGradient(
-                        colors: [tint.opacity(0.18), .clear],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 36)
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                }
+        .padding(14)
+        .background(settings.cardColor(for: scheme), in: shape)
+        .overlay {
+            if scheme == .dark { shape.strokeBorder(Color.white.opacity(0.07)) }
         }
         .dashShadow()
         .accessibilityElement(children: .combine)
@@ -475,7 +486,7 @@ struct OdoChip: View {
                     selected ? settings.accentColor : Color.primary.opacity(0.06),
                     in: Capsule()
                 )
-                .foregroundStyle(selected ? Color.white : Color.primary)
+                .foregroundStyle(selected ? settings.onAccent : Color.primary)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -497,7 +508,7 @@ struct OdoPrimaryButton: View {
                 Image(systemName: systemImage)
                     .font(compact ? .subheadline.weight(.semibold) : .headline)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(settings.onAccent)
             .padding(.horizontal, compact ? 14 : 18)
             .padding(.vertical, compact ? 10 : 14)
             .background(settings.accentColor, in: Capsule())
@@ -586,7 +597,7 @@ struct UserAvatar: View {
             } else {
                 Text(initials)
                     .font(.headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(tint.isLight ? Color.black : Color.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(tint)
             }
@@ -605,16 +616,25 @@ struct UserAvatar: View {
 struct VehicleAvatar: View {
     let vehicle: Vehicle
     var size: CGFloat = 40
+    @Environment(AppSettings.self) private var settings
 
     var body: some View {
-        Image(systemName: vehicle.icon.systemImage)
-            .font(.system(size: size * 0.38, weight: .semibold))
-            .foregroundStyle(OdoPalette.ink)
-            .frame(width: size, height: size)
-            .background(OdoPalette.accent(for: vehicle.id), in: Circle())
+        Group {
+            if let asset = VehiclePhoto.asset(for: vehicle) {
+                Image(asset).resizable().scaledToFit().padding(size * 0.08)
+            } else {
+                Image(systemName: vehicle.icon.systemImage)
+                    .font(.system(size: size * 0.38, weight: .semibold))
+                    .foregroundStyle(settings.accentColor)
+            }
+        }
+        .frame(width: size, height: size)
+        .background(Color.primary.opacity(0.08), in: Circle())
+        .clipShape(Circle())
     }
 }
 
+/// Vehicle page header: studio photo, name and plate, spend, and actions.
 struct VehicleHeroCard: View {
     let vehicle: Vehicle
     var spend: String
@@ -625,99 +645,77 @@ struct VehicleHeroCard: View {
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                Image(systemName: vehicle.icon.systemImage)
-                    .font(.title3.weight(.semibold))
-                Button("Dashboard", systemImage: "speedometer") {
-                    DashboardRouter.shared.open(vehicleID: vehicle.id)
+        VStack(alignment: .leading, spacing: 14) {
+            VehicleStage(vehicle: vehicle, height: 170)
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(vehicle.displayName)
+                        .font(.system(size: 28, weight: .semibold))
+                    HStack(spacing: 8) {
+                        Text(vehicle.regNumber?.isEmpty == false ? vehicle.regNumber!.uppercased() : "No registration yet")
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.tertiary)
+                        Text(vehicle.fuelType.title.uppercased())
+                            .font(.caption2.weight(.bold))
+                            .tracking(0.8)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Color.primary.opacity(0.08), in: Capsule())
+                        if isOnReserve {
+                            Text("RESERVE")
+                                .font(.caption2.weight(.bold))
+                                .tracking(0.8)
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(OdoPalette.amber, in: Capsule())
+                        }
+                    }
                 }
-                .labelStyle(.iconOnly)
-                .frame(width: 44, height: 44)
-                Text(vehicle.fuelType.title.uppercased())
-                    .font(.caption.weight(.bold))
-                    .tracking(0.8)
                 Spacer()
-                Text(spend)
-                    .font(.subheadline.weight(.semibold))
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(vehicle.displayName)
-                    .font(.title2.weight(.bold))
-                Text(vehicle.regNumber?.isEmpty == false ? vehicle.regNumber! : "No registration yet")
-                    .font(.subheadline.weight(.medium).monospaced())
-                    .opacity(0.85)
-                Text("Reserve active")
-                    .font(.caption.weight(.semibold))
-                    .opacity(isOnReserve ? 0.85 : 0)
-                    .accessibilityHidden(!isOnReserve)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(spend).font(.metric(20))
+                    Text("spent").font(.caption2).foregroundStyle(.secondary)
+                }
             }
             HStack(spacing: 10) {
                 if let onLogFuel {
-                    Button(action: onLogFuel) {
-                        Label("Log fuel", systemImage: "fuelpump.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(.white.opacity(0.2), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
+                    pill("Log fuel", "fuelpump.fill", filled: true, action: onLogFuel)
                 }
-                if let onOpen {
-                    Button(action: onOpen) {
-                        Label("Details", systemImage: "arrow.right")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(.white.opacity(0.2), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
+                pill("Dashboard", "speedometer", filled: false) {
+                    DashboardRouter.shared.open(vehicleID: vehicle.id)
                 }
                 if let onToggleReserve {
-                    Button(action: onToggleReserve) {
-                        Label(isOnReserve ? "Main tank" : "On reserve", systemImage: "exclamationmark.fuelpump")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(.white.opacity(0.2), in: Capsule())
-                            .animation(.easeInOut(duration: 0.2), value: isOnReserve)
-                    }
-                    .buttonStyle(.plain)
+                    pill(isOnReserve ? "Main tank" : "Reserve", "exclamationmark.fuelpump", filled: false, action: onToggleReserve)
+                }
+                if let onOpen {
+                    pill("Details", "arrow.right", filled: false, action: onOpen)
                 }
             }
         }
-        .foregroundStyle(.white)
-        .padding(22)
-        .frame(maxWidth: .infinity, minHeight: 220, maxHeight: 220, alignment: .leading)
-        .background(alignment: .bottomTrailing) {
-            // Still studio photo of the vehicle, behind the text and buttons.
-            if let asset = VehiclePhoto.asset(for: vehicle) {
-                Image(asset)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 172)
-                    .shadow(color: .black.opacity(0.35), radius: 10, y: 8)
-                    // Sits right of the name, clear of the price above and the buttons below.
-                    .padding(.trailing, 12)
-                    .padding(.bottom, 54)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
-        .background(
-            LinearGradient(
-                colors: [settings.accentColor, settings.accentColor.mixed(with: OdoPalette.terracottaDeep)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 32, style: .continuous)
-        )
-        .dashShadow()
         .accessibilityElement(children: .contain)
+    }
+
+    private func pill(_ title: String, _ symbol: String, filled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .foregroundStyle(filled ? settings.onAccent : Color.primary)
+                .background(filled ? settings.accentColor : Color.primary.opacity(0.08), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 
 extension Color {
+    /// True for bright colours (like lime) that need dark text on top.
+    var isLight: Bool {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return 0.299 * r + 0.587 * g + 0.114 * b > 0.6
+    }
+
     init?(hex: String) {
         var cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         if cleaned.hasPrefix("#") { cleaned.removeFirst() }

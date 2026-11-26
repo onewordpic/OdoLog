@@ -5,7 +5,6 @@ struct DashboardView: View {
     @Environment(FuelPriceStore.self) private var fuelPrices
     @Environment(WeatherStore.self) private var weather
     @Environment(AppSettings.self) private var settings
-    @State private var spendRange: OdoLogStore.SpendRange = .month
     @State private var showAddVehicle = false
     @State private var logFuelVehicle: Vehicle?
     @State private var showAuth = false
@@ -21,7 +20,28 @@ struct DashboardView: View {
         LogFuelPerformance.measure("DashboardBody") {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header
+                if let vehicle = homeVehicle {
+                    heroHeader(vehicle)
+                    Button { openVehicle = vehicle } label: {
+                        VehicleStage(vehicle: vehicle, height: 200)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open \(vehicle.displayName)")
+                    bento(vehicle)
+                    quickActions(vehicle)
+                } else {
+                    TwoToneTitle(muted: Format.greeting(name: store.displayName), bold: "Add your first vehicle")
+                        .padding(.top, 12)
+                    DashCard {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Your garage is empty").font(.headline)
+                            Text("Add a vehicle, then log fuel with the lime button below.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            OdoPrimaryButton(title: "Add vehicle", systemImage: "plus") { showAddVehicle = true }
+                        }
+                    }
+                }
 
                 if !store.isSignedIn, !settings.hideSyncGaragePrompt {
                     DashCard {
@@ -98,145 +118,44 @@ struct DashboardView: View {
                     .buttonStyle(.plain)
                 }
 
-                if settings.shows(.spend) {
-                    HStack(spacing: 12) {
-                        StatTile(
-                            title: "Spent",
-                            value: Format.rupees(store.spend(in: spendRange)),
-                            caption: spendRange == .month ? "This month" : "All time",
-                            tint: settings.accentColor
-                        )
-                        if spendRange == .month, let cpk = store.costPerKm(inCalendarMonthOf: .now) {
-                            StatTile(
-                                title: "Cost / km",
-                                value: Format.rupeesPerKm(cpk),
-                                caption: "This month",
-                                tint: settings.accentTertiary
-                            )
-                        } else {
-                            let fuelStats = store.fuelStats(in: spendRange)
-                            StatTile(
-                                title: "Fuel",
-                                value: Format.litres(fuelStats.litres),
-                                caption: "\(fuelStats.count) fills",
-                                tint: settings.accentTertiary
-                            )
-                        }
-                    }
-
-                    if spendRange == .month, let insight = store.monthlySpendInsight() {
-                        InsightBanner(
-                            title: insight.costPerKm.map { Format.rupeesPerKm($0) } ?? "This month",
-                            message: insight.line,
-                            systemImage: "chart.line.uptrend.xyaxis",
-                            tint: settings.accentColor,
-                            tone: .info
-                        )
-                    }
+                if settings.shows(.spend), let insight = store.monthlySpendInsight() {
+                    InsightBanner(
+                        title: insight.costPerKm.map { Format.rupeesPerKm($0) } ?? "This month",
+                        message: insight.line,
+                        systemImage: "chart.line.uptrend.xyaxis",
+                        tint: settings.accentColor,
+                        tone: .info
+                    )
                 }
 
-                if settings.shows(.efficiency) || settings.shows(.cityRates) {
-                    HStack(alignment: .top, spacing: 12) {
-                        if settings.shows(.efficiency) {
-                            DashCard {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    Text("Efficiency")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.secondary)
-                                    RingProgress(
-                                        progress: efficiencyProgress,
-                                        value: primaryKmpl.map { String(format: "%.1f", $0) } ?? "—",
-                                        caption: "km/L",
-                                        tint: settings.accentColor
-                                    )
-                                    .frame(height: 118)
-                                    Text(efficiencyCaption)
+                if settings.shows(.cityRates) {
+                    NavigationLink {
+                        FuelPricesView()
+                    } label: {
+                        DashCard {
+                            HStack(alignment: .center, spacing: 14) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("City rates · \(fuelPrices.city)")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        if settings.shows(.cityRates) {
-                            NavigationLink {
-                                FuelPricesView()
-                            } label: {
-                                DashCard {
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        Text("City rates")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.secondary)
-                                        Text(fuelPrices.city)
-                                            .font(.headline)
-                                        if fuelPrices.isLoading {
-                                            ProgressView()
-                                        } else if let petrol = fuelPrices.prices?.petrol {
-                                            Text(String(format: "₹%.2f", petrol))
-                                                .font(.title2.weight(.bold))
-                                            Text("Petrol / L")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        } else {
-                                            Text("Choose city")
-                                                .foregroundStyle(.secondary)
+                                    if fuelPrices.isLoading {
+                                        ProgressView()
+                                    } else if let prices = fuelPrices.prices {
+                                        HStack(spacing: 18) {
+                                            if let petrol = prices.petrol { rate("Petrol", petrol) }
+                                            if let diesel = prices.diesel { rate("Diesel", diesel) }
                                         }
-                                        Spacer(minLength: 0)
-                                        Label("Prices", systemImage: "chevron.right")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(settings.accentColor)
-                                    }
-                                    .frame(minHeight: 150, alignment: .topLeading)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Opens city fuel prices")
-                        }
-                    }
-                }
-
-                if settings.shows(.vehicle) {
-                    if !store.vehicles.isEmpty {
-                        TabView {
-                            ForEach(store.vehicles) { hero in
-                                VStack(spacing: 12) {
-                                    VehicleHeroCard(
-                                        vehicle: hero,
-                                        spend: Format.rupees(store.spend(for: hero.id)),
-                                        onLogFuel: hero.fuelType.isFuelable ? {
-                                            LogFuelPerformance.tapFired()
-                                            logFuelVehicle = hero
-                                        } : nil,
-                                        onOpen: { openVehicle = hero },
-                                        isOnReserve: store.reserveOdo(for: hero.id) != nil,
-                                        onToggleReserve: hero.icon.supportsReserveTap && hero.hasReserve ? {
-                                            toggleReserve(for: hero)
-                                        } : nil
-                                    )
-                                    OdoPrimaryButton(title: "Open Dashboard", systemImage: "speedometer") {
-                                        DashboardRouter.shared.open(vehicleID: hero.id)
+                                    } else {
+                                        Text("Choose city").foregroundStyle(.secondary)
                                     }
                                 }
-                                .padding(.horizontal, 2)
-                                .padding(.bottom, 28)
-                                .tag(hero.id)
-                            }
-                        }
-                        .tabViewStyle(.page(indexDisplayMode: store.vehicles.count > 1 ? .always : .never))
-                        .frame(height: 340)
-                        .accessibilityLabel("Vehicle cards")
-                    } else {
-                        DashCard {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("Your garage is empty")
-                                    .font(.headline)
-                                Text("Add a vehicle, then log fuel from the bar below.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                OdoPrimaryButton(title: "Add vehicle", systemImage: "plus") {
-                                    showAddVehicle = true
-                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                             }
                         }
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens city fuel prices")
                 }
 
                 if settings.shows(.activity) {
@@ -321,24 +240,8 @@ struct DashboardView: View {
             .padding(16)
             .padding(.bottom, 8)
         }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                HStack(spacing: 8) {
-                    OdoChip(title: "This month", selected: spendRange == .month) { spendRange = .month }
-                    OdoChip(title: "All time", selected: spendRange == .all) { spendRange = .all }
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showAddVehicle = true } label: {
-                    Image(systemName: "plus")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 32, height: 32)
-                        .background(Color.primary.opacity(0.06), in: Circle())
-                }
-                .accessibilityLabel("Add vehicle")
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
+        .background { DashBackdrop() }
         .refreshable {
             let refreshTask = Task { @MainActor in
                 await refreshDashboard()
@@ -431,30 +334,176 @@ struct DashboardView: View {
         store.errorMessage ?? fuelPrices.errorMessage ?? weather.errorMessage
     }
 
-    private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+    // MARK: Home hero
+
+    @AppStorage("odolog.home.vehicleID") private var homeVehicleRaw = ""
+    @State private var serviceVehicle: Vehicle?
+    @State private var tripVehicle: Vehicle?
+
+    private var homeVehicle: Vehicle? {
+        store.vehicles.first { $0.id.uuidString == homeVehicleRaw }
+            ?? store.preferredLogVehicle
+            ?? store.vehicles.first
+    }
+
+    private func heroHeader(_ vehicle: Vehicle) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                    Text(Format.greeting(name: store.displayName))
                     if let weather = weather.snapshot {
-                        HStack(spacing: 4) {
-                            Image(systemName: weather.symbolName)
-                            Text("\(weather.temperatureC)°C")
-                        }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(settings.accentColor)
-                        .accessibilityLabel("\(weather.temperatureC) degrees, weather")
+                        Label("\(weather.temperatureC)°", systemImage: weather.symbolName)
+                            .foregroundStyle(settings.accentColor)
+                            .accessibilityLabel("\(weather.temperatureC) degrees")
                     }
                 }
-                Text(Format.greeting(name: store.displayName))
-                    .font(.title2.weight(.bold))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.85)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                Menu {
+                    Picker("Vehicle", selection: Binding(get: { vehicle.id.uuidString }, set: { homeVehicleRaw = $0 })) {
+                        ForEach(store.vehicles) { v in
+                            Label(v.displayName, systemImage: v.icon.systemImage).tag(v.id.uuidString)
+                        }
+                    }
+                    Divider()
+                    Button("Add vehicle", systemImage: "plus") { showAddVehicle = true }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(vehicle.displayName)
+                            .font(.system(size: 34, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Image(systemName: "chevron.down")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .foregroundStyle(.primary)
+                }
+                .tint(.primary)
+                .accessibilityLabel("Vehicle: \(vehicle.displayName). Tap to switch.")
+                if let reg = vehicle.regNumber, !reg.isEmpty {
+                    Text(reg.uppercased()).font(.caption.monospaced()).foregroundStyle(.tertiary)
+                }
             }
             Spacer(minLength: 8)
             UserAvatar(name: store.displayName, size: 44, tint: settings.accentColor, photoStamp: settings.photoStamp)
+        }
+        .padding(.top, 8)
+    }
+
+    private func bento(_ vehicle: Vehicle) -> some View {
+        let range = store.range(for: vehicle)
+        let obdFuel = OBDSession.shared.vehicleId == vehicle.id ? OBDSession.shared.values[.fuelLevel] : nil
+        let fuelFraction: Double? = obdFuel.map { $0 / 100 } ?? range.map { $0.fullRangeKm > 0 ? $0.kmLeft / $0.fullRangeKm : 0 }
+        let onReserve = store.reserveOdo(for: vehicle.id) != nil
+        return HStack(alignment: .top, spacing: 12) {
+            DashCard(padding: 16) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(vehicle.fuelType == .electric ? "Charge" : "Fuel").font(.title3.weight(.semibold))
+                    Text(onReserve ? "On reserve" : obdFuel != nil ? "Live from OBD" : range.map { "~\(Format.km($0.kmLeft)) left" } ?? "Log a fill to estimate")
+                        .font(.caption)
+                        .foregroundStyle(onReserve ? OdoPalette.amber : .secondary)
+                    HStack(alignment: .bottom, spacing: 12) {
+                        FuelLevelBar(fraction: fuelFraction, tint: onReserve ? OdoPalette.amber : settings.accentColor)
+                            .frame(width: 54, height: 108)
+                        VStack(alignment: .leading, spacing: 6) {
+                            metric(store.homeEfficiencyKmpl(for: vehicle.id).map { String(format: "%.1f", $0) } ?? "—", "km/L")
+                            Divider()
+                            metric(odometer(vehicle).map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—", "km")
+                        }
+                    }
+                }
+            }
+            VStack(spacing: 12) {
+                DashCard(padding: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Image(systemName: "indianrupeesign.circle").font(.title3).foregroundStyle(settings.accentColor)
+                        Text(store.costPerKm(for: vehicle.id).map(Format.rupeesPerKm) ?? "—").font(.metric(22))
+                        Text("per km").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                DashCard(padding: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("This month").font(.caption).foregroundStyle(.secondary)
+                        Text(Format.rupees(monthSpend(vehicle))).font(.metric(22))
+                        Text("\(monthFills(vehicle)) fill\(monthFills(vehicle) == 1 ? "" : "s")")
+                            .font(.caption).foregroundStyle(.tertiary)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Live OBD odometer when connected to this vehicle, otherwise the last logged reading.
+    private func odometer(_ vehicle: Vehicle) -> Double? {
+        let obd = OBDSession.shared
+        if obd.status.isConnected, obd.vehicleId == vehicle.id, let reading = obd.currentOdometer {
+            return reading.value
+        }
+        return store.lastOdo(for: vehicle.id)
+    }
+
+    private func metric(_ value: String, _ unit: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(value).font(.metric(20)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(unit).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    private func isThisMonth(_ ymd: String) -> Bool {
+        guard let d = Self.dayParser.date(from: ymd) else { return false }
+        return Calendar.current.isDate(d, equalTo: .now, toGranularity: .month)
+    }
+
+    private func monthSpend(_ vehicle: Vehicle) -> Double {
+        store.refuels(for: vehicle.id).filter { isThisMonth($0.refuelDate) }.reduce(0) { $0 + $1.amountInr }
+            + store.maintenance(for: vehicle.id).filter { isThisMonth($0.serviceDate) }.reduce(0) { $0 + ($1.costInr ?? 0) }
+    }
+
+    private func monthFills(_ vehicle: Vehicle) -> Int {
+        store.refuels(for: vehicle.id).filter { isThisMonth($0.refuelDate) }.count
+    }
+
+    private func quickActions(_ vehicle: Vehicle) -> some View {
+        HStack(spacing: 10) {
+            if vehicle.fuelType.isFuelable {
+                action("fuelpump.fill", "Refuel") {
+                    LogFuelPerformance.tapFired()
+                    logFuelVehicle = vehicle
+                }
+            }
+            action("wrench.and.screwdriver.fill", "Service") { serviceVehicle = vehicle }
+            action("road.lanes", "Trip") { tripVehicle = vehicle }
+            if vehicle.icon.supportsReserveTap && vehicle.hasReserve {
+                let on = store.reserveOdo(for: vehicle.id) != nil
+                action(on ? "fuelpump" : "exclamationmark.fuelpump.fill", on ? "Main tank" : "Reserve", tint: on ? OdoPalette.amber : nil) {
+                    toggleReserve(for: vehicle)
+                }
+            } else {
+                action("speedometer", "Drive") { DashboardRouter.shared.open(vehicleID: vehicle.id) }
+            }
+        }
+        .sheet(item: $serviceVehicle) { v in NavigationStack { MaintenanceSheet(vehicle: v) } }
+        .sheet(item: $tripVehicle) { v in NavigationStack { TripSheet(vehicle: v) } }
+    }
+
+    private func action(_ symbol: String, _ title: String, tint: Color? = nil, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            DashCard(padding: 0, radius: 20) {
+                VStack(spacing: 8) {
+                    Image(systemName: symbol).font(.title3).foregroundStyle(tint ?? .primary)
+                    Text(title).font(.caption.weight(.medium))
+                }
+                .frame(maxWidth: .infinity, minHeight: 74)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func rate(_ label: String, _ value: Double) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(String(format: "₹%.2f", value)).font(.metric(20))
+            Text(label).font(.caption2).foregroundStyle(.secondary)
         }
     }
 
@@ -489,26 +538,6 @@ struct DashboardView: View {
                 || (r.odoKm.map { Format.km($0).localizedCaseInsensitiveContains(q) } ?? false)
                 || (r.fullTank && "full".localizedCaseInsensitiveContains(q))
         }
-    }
-
-    private var primaryVehicle: Vehicle? { store.lastLoggedVehicle }
-
-    private var primaryKmpl: Double? {
-        primaryVehicle.flatMap { store.homeEfficiencyKmpl(for: $0.id) }
-    }
-
-    private var efficiencyProgress: Double {
-        guard let vehicle = primaryVehicle, let kmpl = store.homeEfficiencyKmpl(for: vehicle.id) else { return 0 }
-        let claimed = vehicle.resolvedClaimedKmpl ?? vehicle.fuelType.fallbackKmpl
-        guard claimed > 0 else { return 0 }
-        return min(1, kmpl / claimed)
-    }
-
-    private var efficiencyCaption: String {
-        if primaryKmpl == nil { return "Not enough data" }
-        guard let vehicle = primaryVehicle,
-              let claimed = vehicle.resolvedClaimedKmpl else { return "Versus typical claim" }
-        return "Versus typical claim \(Format.kmpl(claimed))"
     }
 
     private func toggleReserve(for vehicle: Vehicle) {

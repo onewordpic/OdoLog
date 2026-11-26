@@ -24,7 +24,13 @@ final class SimulatedTransport: OBDTransport {
         default: return 0
         }
     }
-    private var rpm: Double { speed < 1 ? 780 + sin(t * 3) * 20 : 1100 + speed * 28 + sin(t) * 60 }
+    /// Five-speed gearbox: km/h per 1000 rpm in each gear, shifting up with speed.
+    private var rpm: Double {
+        guard speed >= 1 else { return 780 + sin(t * 3) * 20 }
+        let ratios = [8.0, 14.5, 22, 30, 38]
+        let gear = speed < 14 ? 0 : speed < 26 ? 1 : speed < 40 ? 2 : speed < 55 ? 3 : 4
+        return max(900, speed / ratios[gear] * 1000 + sin(t) * 15)
+    }
 
     func send(_ command: String, timeout: TimeInterval) async throws -> String {
         try await Task.sleep(for: .milliseconds(command.hasPrefix("AT") ? 20 : 45))

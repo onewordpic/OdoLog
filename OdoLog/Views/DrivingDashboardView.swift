@@ -11,6 +11,8 @@ struct DrivingDashboardView: View {
     @State private var keepScreenOn = true
     @State private var showFuel = false
     @State private var awakeOwner = UUID()
+    @State private var motion = DashboardMotion()
+    @State private var obd = OBDSession.shared
 
     init(vehicle: Vehicle) {
         self.vehicle = vehicle
@@ -53,8 +55,23 @@ struct DrivingDashboardView: View {
         return DashboardFuelEstimate.calculate(
             capacity: preferences.tankCapacityLitres(for: vehicle),
             kmPerLitre: store.mileageResult(for: vehicle.id).kmpl,
-            fullFill: calibration, manual: latestManual, gps: location.gpsOdometer
+            fullFill: calibration, manual: latestManual, gps: obdOdometer ?? location.gpsOdometer
         )
+    }
+
+    private var obdLive: Bool { obd.status.isConnected && obd.vehicleId == vehicle.id }
+
+    private var obdOdometer: DashboardOdometer? {
+        guard obdLive, let reading = obd.currentOdometer else { return nil }
+        return DashboardOdometer(kilometres: reading.value, timestamp: .now)
+    }
+
+    private var obdStatus: String {
+        switch obd.status {
+        case .live: return obdLive ? "OBD live" : "OBD on another vehicle"
+        case .connecting, .initializing: return "Connecting OBD…"
+        default: return obd.canReconnect ? "Connect OBD" : "No OBD adapter yet"
+        }
     }
 
     private var calibrationMessage: String {
@@ -68,7 +85,7 @@ struct DrivingDashboardView: View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             DrivingDashboardDisplay(
                 vehicleName: vehicle.displayName,
-                speed: location.filter.isLost(at: timeline.date) ? nil : location.filter.speedKmh,
+                speed: obdLive ? obd.values[.speed] : (location.filter.isLost(at: timeline.date) ? nil : location.filter.speedKmh),
                 gpsStatus: gpsStatus,
                 fuel: estimate,
                 calibrationMessage: calibrationMessage,
@@ -80,29 +97,44 @@ struct DrivingDashboardView: View {
                     guard location.filter.canLogFuel(at: .now) else { return }
                     showFuel = true
                 },
-                onClose: { dismiss() }
+                onClose: { dismiss() },
+                gear: obdLive ? obd.gear : nil,
+                rpm: obdLive ? obd.values[.rpm] : nil,
+                gForce: motion.isAvailable ? (motion.longitudinal, motion.lateral) : nil,
+                peakG: motion.isAvailable ? (motion.peakAccel, motion.peakBrake, motion.peakLateral) : nil,
+                obdStatus: obdStatus,
+                onConnectOBD: (!obdLive && obd.canReconnect && !isConnecting) ? {
+                    obd.store = store
+                    Task { await obd.reconnectLast(vehicle: vehicle) }
+                } : nil,
+                onZeroMotion: { motion.zero() }
             )
         }
         .preferredColorScheme(.dark)
         .statusBarHidden()
         .onAppear {
             location.synchronize(manual: latestManual)
-            if scenePhase == .active { location.start() }
+            if scenePhase == .active { location.start(); motion.start() }
             updateAwake()
         }
         .onChange(of: latestManual) { _, reading in location.synchronize(manual: reading) }
         .onChange(of: keepScreenOn) { _, _ in updateAwake() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { location.start() } else { location.stop() }
+            if phase == .active { location.start(); motion.start() } else { location.stop(); motion.stop() }
             updateAwake()
         }
         .onDisappear {
             location.stop()
+            motion.stop()
             DashboardScreenAwake.shared.setActive(false, owner: awakeOwner)
         }
         .sheet(isPresented: $showFuel) {
             NavigationStack { LogFuelSheet(vehicle: vehicle) }
         }
+    }
+
+    private var isConnecting: Bool {
+        switch obd.status { case .connecting, .initializing: true; default: false }
     }
 
     private func updateAwake() {
