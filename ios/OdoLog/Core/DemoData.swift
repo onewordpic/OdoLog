@@ -10,7 +10,7 @@ enum DemoData {
         let cal = Calendar.current
         func day(_ ago: Int) -> String { ISODate.day(cal.date(byAdding: .day, value: -ago, to: .now)!) }
 
-        var car = Vehicle(name: "i20 Sportz", fuelType: .petrol, make: "Hyundai i20", modelYear: 2013, regNumber: "KL 01 BG 5088")
+        var car = Vehicle(name: "i20", fuelType: .petrol, make: "Hyundai i20", modelYear: 2013, regNumber: "KL 01 BG 5088")
         car.insuranceExpiry = day(-9)
         car.pucExpiry = day(-48)
         try? await store.save(car)
