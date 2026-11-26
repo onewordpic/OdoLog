@@ -9,10 +9,10 @@ enum VehiclePhoto {
     ]
 
     static func asset(for vehicle: Vehicle) -> String? {
-        let text = "\(vehicle.name) \(vehicle.make ?? "")".lowercased()
-        let reg = (vehicle.regNumber ?? "").uppercased().filter { $0.isLetter || $0.isNumber }
+        let reg = VehicleIdentity.squash(vehicle.regNumber)
         return catalog.first { entry in
-            entry.keywords.contains { text.contains($0) } || (entry.registration.map { !reg.isEmpty && reg == $0 } ?? false)
+            entry.keywords.contains { VehicleIdentity.mentions(vehicle, $0) }
+                || (entry.registration.map { !reg.isEmpty && reg == VehicleIdentity.squash($0) } ?? false)
         }?.asset
     }
 }

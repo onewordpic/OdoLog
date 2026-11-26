@@ -30,7 +30,7 @@ struct DrivingDashboardPresentation: ViewModifier {
         guard vehicle == nil else { return }
         let requestedID = router.vehicleID ?? DashboardPreferences.shared.selectedVehicleID
         vehicle = requestedID.flatMap { store.vehicle(id: $0) }
-            ?? store.vehicles.first(where: { $0.name.lowercased().contains("i20") })
+            ?? store.vehicles.first(where: { VehicleIdentity.mentions($0, "i20") })
             ?? store.preferredLogVehicle ?? store.vehicles.first
         if let vehicle { DashboardPreferences.shared.selectedVehicleID = vehicle.id }
         else { showMissingVehicle = true }

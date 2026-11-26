@@ -30,16 +30,29 @@ nonisolated enum VehicleCatalog {
         return entries.filter { $0.kind == kind && $0.title.lowercased().contains(q) }.prefix(8).map { $0 }
     }
 
-    static func claimedMileage(make: String?, model: String?) -> Double? {
-        let key = "\((make ?? "").lowercased())|\((model ?? "").lowercased())"
-        return [
-            "maruti suzuki|swift": 22.4, "maruti suzuki|baleno": 22.3, "maruti suzuki|wagon r": 24.4,
+    /// Company (ARAI) claimed km/L. Keys ignore case and spacing ("i 20" = "i20").
+    /// `fuel` picks the right figure where petrol and diesel versions differ.
+    static func claimedMileage(make: String?, model: String?, fuel: FuelType? = nil) -> Double? {
+        let makeKey = VehicleIdentity.squash(make)
+        var modelKey = VehicleIdentity.squash(model)
+        if !makeKey.isEmpty, modelKey.hasPrefix(makeKey), modelKey.count > makeKey.count {
+            modelKey = String(modelKey.dropFirst(makeKey.count))
+        }
+        // Hyundai i20 (2012–14): 1.4 CRDi diesel is rated 21.9 km/L by ARAI.
+        if modelKey == "i20", fuel == .diesel { return 21.9 }
+        let table: [String: Double] = [
+            "marutisuzuki|swift": 22.4, "marutisuzuki|baleno": 22.3, "marutisuzuki|wagonr": 24.4,
             "hyundai|creta": 17.7, "hyundai|i20": 20.0, "tata|nexon": 17.4, "tata|punch": 18.8,
-            "mahindra|thar": 15.2, "honda|city": 17.8, "royal enfield|classic 350": 41.0,
-            "royal enfield|hunter 350": 36.2, "hero|splendor plus": 80.6, "honda|shine 125": 55.0,
-            "honda|sp 125": 65.0, "tvs|apache rtr 160": 45.0, "yamaha|mt-15": 56.9,
-            "honda|activa 6g": 50.0, "tvs|jupiter 125": 50.0, "suzuki|access 125": 45.0
-        ][key]
+            "mahindra|thar": 15.2, "honda|city": 17.8, "royalenfield|classic350": 41.0,
+            "royalenfield|hunter350": 36.2, "royalenfield|bullet350": 37.0,
+            "hero|splendorplus": 80.6, "hero|glamour": 63.0, "honda|shine125": 55.0,
+            "honda|sp125": 65.0, "tvs|apachertr160": 45.0, "yamaha|mt15": 56.9,
+            "honda|activa6g": 50.0, "tvs|jupiter125": 50.0, "suzuki|access125": 45.0,
+        ]
+        if let exact = table["\(makeKey)|\(modelKey)"] { return exact }
+        // Make missing or spelled differently: match on the model alone when it's unique.
+        let byModel = table.filter { $0.key.hasSuffix("|\(modelKey)") }
+        return !modelKey.isEmpty && byModel.count == 1 ? byModel.first?.value : nil
     }
 
     static func reserveLitres(make: String?, model: String?) -> Double? {

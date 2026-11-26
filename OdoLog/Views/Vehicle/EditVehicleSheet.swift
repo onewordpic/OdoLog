@@ -31,7 +31,7 @@ struct EditVehicleSheet: View {
         _ownerName = State(initialValue: vehicle.ownerName ?? "")
         _hasReserve = State(initialValue: vehicle.icon.supportsReserveTap && vehicle.hasReserve)
         _reserveText = State(initialValue: vehicle.reserveLitres.map { String(format: "%g", $0) } ?? "")
-        let claimed = vehicle.claimedMileageKmpl ?? VehicleCatalog.claimedMileage(make: vehicle.make, model: vehicle.name)
+        let claimed = vehicle.claimedMileageKmpl ?? VehicleCatalog.claimedMileage(make: vehicle.make, model: vehicle.name, fuel: vehicle.fuelType)
         _claimedText = State(initialValue: claimed.map { String(format: "%g", $0) } ?? "")
     }
 
@@ -78,7 +78,7 @@ struct EditVehicleSheet: View {
                             make = suggestion.make
                             name = suggestion.model
                             fuelType = suggestion.fuel
-                            if let claimed = VehicleCatalog.claimedMileage(make: suggestion.make, model: suggestion.model) {
+                            if let claimed = VehicleCatalog.claimedMileage(make: suggestion.make, model: suggestion.model, fuel: fuelType) {
                                 claimedText = String(format: "%g", claimed)
                             }
                         } label: {

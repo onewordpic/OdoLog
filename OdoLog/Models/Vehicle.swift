@@ -184,7 +184,7 @@ nonisolated struct Vehicle: Identifiable, Hashable, Codable, Sendable {
     /// User-entered claim, then catalog, never a generic fuel-type fallback.
     var resolvedClaimedKmpl: Double? {
         if let claimedMileageKmpl, claimedMileageKmpl > 0 { return claimedMileageKmpl }
-        return VehicleCatalog.claimedMileage(make: make, model: name)
+        return VehicleCatalog.claimedMileage(make: make, model: name, fuel: fuelType)
     }
 
     var resolvedReserveLitres: Double? {

@@ -6,6 +6,17 @@ struct MileageCalculator {
         case fullFill
     }
 
+    /// Which calculation produced the figure.
+    enum Method: Equatable, Sendable {
+        /// Exact: full tank to full tank.
+        case fullFill
+        /// Exact: reserve switch to reserve switch.
+        case reserve
+        /// Estimate for partial fills: distance over a recent stretch divided by all fuel
+        /// bought in it except the last fill (that fuel hasn't been used yet).
+        case rolling
+    }
+
     struct Moment: Comparable, Sendable {
         let date: String
         let createdAt: Date
@@ -157,6 +168,11 @@ struct MileageCalculator {
         let kmpl: Double?
         let validSegments: [Segment]
         let droppedSegments: [DroppedSegment]
+        var method: Method? = nil
+        /// ± fraction for estimates (e.g. 0.08 = ±8%); nil for exact methods.
+        var uncertainty: Double? = nil
+        /// Kilometres the figure is based on.
+        var basisKm: Double? = nil
 
         var costPerKm: Double? {
             guard kmpl != nil else { return nil }
@@ -198,7 +214,69 @@ struct MileageCalculator {
         return total
     }
 
+    /// Rolling estimate settings.
+    static let rollingMinimumKm = (car: 500.0, bike: 300.0)
+    /// Grow the window until the uncertainty is at most this…
+    static let rollingTargetUncertainty = 0.10
+    /// …and don't show a figure less certain than this.
+    static let rollingMaximumUncertainty = 0.15
+
+    /// Drops exact repeats (same day, odometer, amount and litres), e.g. from importing
+    /// the same history twice.
+    static func removingDuplicates(_ fills: [Fill]) -> [Fill] {
+        var seen = Set<String>()
+        return fills.sorted { $0.moment < $1.moment }.filter { fill in
+            let key = "\(fill.moment.date)|\(fill.odoKm ?? -1)|\(fill.amount)|\(fill.resolvedLitres)"
+            return seen.insert(key).inserted
+        }
+    }
+
     static func calculate(_ input: Input) -> Result {
+        let input = Input(
+            mode: input.mode, claimedKmpl: input.claimedKmpl,
+            fills: removingDuplicates(input.fills), reservePoints: input.reservePoints,
+            chainBreaks: input.chainBreaks, intervalLimit: input.intervalLimit
+        )
+        let exact = exactResult(input)
+        if exact.kmpl != nil { return exact }
+        // Not enough full-tank or reserve stretches: fall back to the rolling estimate.
+        guard let rolling = rollingEstimate(input) else { return exact }
+        return Result(kmpl: rolling.kmpl, validSegments: exact.validSegments, droppedSegments: exact.droppedSegments,
+                      method: .rolling, uncertainty: rolling.uncertainty, basisKm: rolling.km)
+    }
+
+    /// Distance over the most recent stretch ÷ fuel bought in it, excluding the last fill.
+    /// The stretch grows backwards from the latest fill until it's long enough and the
+    /// unknown tank level at its two ends (about one typical fill each) is small next to
+    /// the fuel counted.
+    static func rollingEstimate(_ input: Input, minimumKm: Double? = nil) -> (kmpl: Double, uncertainty: Double, km: Double)? {
+        let fills = input.fills
+            .filter { ($0.odoKm ?? 0) > 0 && $0.resolvedLitres > 0 && $0.resolvedLitres.isFinite }
+            .sorted { $0.moment < $1.moment }
+        guard fills.count >= 3, let last = fills.last, let lastOdo = last.odoKm else { return nil }
+        let minKm = minimumKm ?? (input.mode == .reserve ? rollingMinimumKm.bike : rollingMinimumKm.car)
+        let typical = fills.map(\.resolvedLitres).sorted()[fills.count / 2]
+
+        var best: (kmpl: Double, uncertainty: Double, km: Double)?
+        var litres = 0.0
+        // Walk back from the second-to-last fill; `start` is the window's first fill.
+        for startIndex in stride(from: fills.count - 2, through: 0, by: -1) {
+            let start = fills[startIndex]
+            litres += start.resolvedLitres
+            guard let startOdo = start.odoKm else { continue }
+            let km = lastOdo - startOdo
+            guard km > 0, litres > 0, fills.count - startIndex >= 3 else { continue }
+            let kmpl = km / litres
+            let uncertainty = typical / litres
+            if let claimed = input.claimedKmpl, claimed > 0, kmpl < claimed * 0.4 || kmpl > claimed * 2 { continue }
+            best = (kmpl, uncertainty, km)
+            if km >= minKm, uncertainty <= rollingTargetUncertainty { break }
+        }
+        guard let best, best.uncertainty <= rollingMaximumUncertainty, best.km >= minKm else { return nil }
+        return best
+    }
+
+    private static func exactResult(_ input: Input) -> Result {
         let candidates: [(Segment, DropReason?)]
         let minimum: Int
         switch input.mode {
@@ -250,7 +328,8 @@ struct MileageCalculator {
         let totalKm = valid.reduce(0) { $0 + $1.km }
         let totalLitres = valid.reduce(0) { $0 + $1.litres }
         let kmpl = totalKm > 0 && totalLitres > 0 ? totalKm / totalLitres : nil
-        return Result(kmpl: kmpl, validSegments: valid, droppedSegments: dropped)
+        return Result(kmpl: kmpl, validSegments: valid, droppedSegments: dropped,
+                      method: input.mode == .reserve ? .reserve : .fullFill, basisKm: totalKm)
     }
 
     private static func reserveCandidates(_ input: Input) -> [(Segment, DropReason?)] {

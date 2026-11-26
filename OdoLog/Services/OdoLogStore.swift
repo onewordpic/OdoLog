@@ -1011,30 +1011,22 @@ final class OdoLogStore {
         mileageResult(for: vehicleId).kmpl
     }
 
-    /// Home efficiency: three or more main-tank, fill-to-fill intervals for one vehicle.
+    /// Home shows the same figure as Analytics and range (see `mileageResult`).
     func homeEfficiencyKmpl(for vehicleId: UUID) -> Double? {
-        let fills = refuels(for: vehicleId)
-            .filter { $0.tankState != .reserve && ($0.odoKm ?? 0) > 0 && $0.litres > 0 }
-            .sorted {
-                if $0.refuelDate != $1.refuelDate { return $0.refuelDate < $1.refuelDate }
-                return $0.createdAt < $1.createdAt
-            }
-        guard fills.count >= 4 else { return nil }
+        kmpl(for: vehicleId)
+    }
 
-        var distance = 0.0
-        var litres = 0.0
-        var intervals = 0
-        for index in 1..<fills.count {
-            let previousOdo = fills[index - 1].odoKm ?? 0
-            let currentOdo = fills[index].odoKm ?? 0
-            let delta = currentOdo - previousOdo
-            guard delta > 0 else { continue }
-            distance += delta
-            litres += fills[index].litres
-            intervals += 1
+    /// Short note on how sure a km/L figure is and how it compares with the claim,
+    /// e.g. "±8% · 85% of claimed".
+    func mileageNote(for vehicleId: UUID) -> String? {
+        let result = mileageResult(for: vehicleId)
+        guard let kmpl = result.kmpl else { return nil }
+        var parts: [String] = []
+        if let u = result.uncertainty { parts.append("±\(Int((u * 100).rounded()))%") }
+        if let claimed = vehicle(id: vehicleId)?.resolvedClaimedKmpl, claimed > 0 {
+            parts.append("\(Int((kmpl / claimed * 100).rounded()))% of claimed")
         }
-        guard intervals >= 3, distance > 0, litres > 0 else { return nil }
-        return distance / litres
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     func mileagePoints(for vehicleId: UUID) -> [(date: String, value: Double)] {

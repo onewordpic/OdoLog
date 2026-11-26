@@ -54,7 +54,7 @@ struct AddVehicleSheet: View {
                         make = suggestion.make
                         name = suggestion.model
                         fuelType = suggestion.fuel
-                        if let claimed = VehicleCatalog.claimedMileage(make: suggestion.make, model: suggestion.model) {
+                        if let claimed = VehicleCatalog.claimedMileage(make: suggestion.make, model: suggestion.model, fuel: fuelType) {
                             claimedText = String(format: "%g", claimed)
                         }
                     } label: {

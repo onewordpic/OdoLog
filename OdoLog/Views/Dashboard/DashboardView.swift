@@ -450,6 +450,13 @@ struct DashboardView: View {
                             .frame(width: 54, height: 108)
                         VStack(alignment: .leading, spacing: 6) {
                             metric(store.homeEfficiencyKmpl(for: vehicle.id).map { String(format: "%.1f", $0) } ?? "—", "km/L")
+                            if let note = store.mileageNote(for: vehicle.id) {
+                                Text(note)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                                    .minimumScaleFactor(0.8)
+                            }
                             Divider()
                             metric(odometer(vehicle).map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—", "km")
                         }

@@ -24,10 +24,9 @@ final class DashboardPreferences {
         _ = revision
         let saved = defaults.double(forKey: "dashboard.tank.\(vehicle.id)")
         if saved.isFinite, saved > 0 { return saved }
-        let tokens = vehicle.name.lowercased().split { !$0.isLetter && !$0.isNumber }
-        // Factory tank sizes for the two garage vehicles: Hyundai i20 (45 L), Hero Glamour Fi (10 L).
-        if tokens.contains("i20") { return 45 }
-        if tokens.contains("glamour") { return 10 }
+        // Factory tank sizes: Hyundai i20 (45 L), Hero Glamour Fi (10 L). Matches "i 20" too.
+        if VehicleIdentity.mentions(vehicle, "i20") { return 45 }
+        if VehicleIdentity.mentions(vehicle, "glamour") { return 10 }
         return nil
     }
 

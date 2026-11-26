@@ -17,6 +17,8 @@ final class VehicleDetailModel {
     var fuelCostText = "—"
     var distanceText = "—"
     var kmplText = "—"
+    var mileageNote: String?
+    var mileageIsEstimate = false
     var litresText = "—"
     var costPerKmText: String?
     var monthCpkText: String?
@@ -155,6 +157,16 @@ struct VehicleDetailView: View {
                                 Text("Not enough data")
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
+                            } else if let note = model.mileageNote {
+                                Text(note)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if model.mileageIsEstimate {
+                                Text("Estimated from all fuel added over your recent driving. Fill to full now and then for an exact figure.")
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             LabeledContent("Fuel used", value: model.litresText)
                             if let claimed = displayed.resolvedClaimedKmpl {
@@ -429,6 +441,8 @@ struct VehicleDetailView: View {
         model.fuelCostText = Format.rupees(spend)
         model.distanceText = distance.map { Format.km($0) } ?? "—"
         model.kmplText = kmpl.map { String(format: "%.1f", $0) } ?? "—"
+        model.mileageNote = store.mileageNote(for: live.id)
+        model.mileageIsEstimate = mileage.method == .rolling
         model.litresText = Format.litres(litres)
         model.costPerKmText = cpk.map { Format.rupeesPerKm($0) }
         model.monthCpkText = monthCpk.map { Format.rupeesPerKm($0) }
