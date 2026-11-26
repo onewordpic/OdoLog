@@ -20,13 +20,15 @@ struct MaintenanceSheet: View {
     @State private var confirmDelete = false
 
     private let types = ["Service", "Oil change", "Tyres", "Battery", "Brakes", "Insurance", "PUC", "Other"]
+        + ServiceRule.names.filter { !["Tyres", "Battery"].contains($0) }
     private var isEditing: Bool { existing != nil }
 
     private var typeOptions: [String] {
         if let existing, !types.contains(existing.serviceType) {
             return types + [existing.serviceType]
         }
-        return types
+        let custom = VehicleCareStore.shared.rules.filter { $0.vehicleID == vehicle.id }.map(\.name)
+        return types + custom.filter { !types.contains($0) }
     }
 
     var body: some View {

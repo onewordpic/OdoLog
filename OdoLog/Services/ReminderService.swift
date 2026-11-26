@@ -18,17 +18,39 @@ enum ReminderService {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 
+    @MainActor private static var schedulingTask: Task<Void, Never>?
+
     @MainActor
     static func reschedule(using store: OdoLogStore, enabled: Bool) async {
+        let previous = schedulingTask
+        let task = Task {
+            await previous?.value
+            await performReschedule(using: store, enabled: enabled)
+        }
+        schedulingTask = task
+        await task.value
+    }
+
+    @MainActor
+    private static func performReschedule(using store: OdoLogStore, enabled: Bool) async {
         await cancelAll()
-        guard enabled else { return }
+        guard enabled else {
+            await CareNotifications.reconcile(store: store, enabled: false)
+            return
+        }
         let status = await authorizationStatus()
-        guard status == .authorized || status == .provisional else { return }
+        guard status == .authorized || status == .provisional else {
+            await CareNotifications.reconcile(store: store, enabled: false)
+            return
+        }
 
         for vehicle in store.vehicles {
-            await scheduleServiceReminders(for: vehicle, store: store)
+            if !VehicleCareStore.shared.rules.contains(where: { $0.vehicleID == vehicle.id }) {
+                await scheduleServiceReminders(for: vehicle, store: store)
+            }
             await scheduleReserveReminder(for: vehicle, store: store)
         }
+        await CareNotifications.reconcile(store: store, enabled: enabled)
     }
 
     private static func cancelAll() async {

@@ -103,12 +103,14 @@ struct MileageCalculator {
         let date: String
         let km: Double
         let litres: Double
+        let fuelCost: Double?
 
-        init(id: UUID = UUID(), date: String, km: Double, litres: Double) {
+        init(id: UUID = UUID(), date: String, km: Double, litres: Double, fuelCost: Double? = nil) {
             self.id = id
             self.date = date
             self.km = km
             self.litres = litres
+            self.fuelCost = fuelCost
         }
 
         var kmpl: Double { km / litres }
@@ -132,19 +134,22 @@ struct MileageCalculator {
         let fills: [Fill]
         let reservePoints: [ReservePoint]
         let chainBreaks: [ChainBreak]
+        let intervalLimit: Int
 
         init(
             mode: Mode,
             claimedKmpl: Double?,
             fills: [Fill],
             reservePoints: [ReservePoint] = [],
-            chainBreaks: [ChainBreak] = []
+            chainBreaks: [ChainBreak] = [],
+            intervalLimit: Int = 8
         ) {
             self.mode = mode
             self.claimedKmpl = claimedKmpl
             self.fills = fills
             self.reservePoints = reservePoints
             self.chainBreaks = chainBreaks
+            self.intervalLimit = max(1, intervalLimit)
         }
     }
 
@@ -152,6 +157,45 @@ struct MileageCalculator {
         let kmpl: Double?
         let validSegments: [Segment]
         let droppedSegments: [DroppedSegment]
+
+        var costPerKm: Double? {
+            guard kmpl != nil else { return nil }
+            return MileageCalculator.costPerKm(for: validSegments)
+        }
+    }
+
+    /// Filter at the calculation boundary, even when callers provide the whole garage.
+    static func calculate(
+        vehicle: Vehicle, refuels: [Refuel], mode: Mode = .fullFill,
+        editedIDs: Set<String> = [], reservePoints: [ReservePoint] = [],
+        chainBreaks: [ChainBreak] = [], intervalLimit: Int = 8
+    ) -> Result {
+        let fills = refuels.filter { $0.vehicleId == vehicle.id }.map {
+            Fill(id: $0.id, date: $0.refuelDate, createdAt: $0.createdAt,
+                 odoKm: $0.odoKm, litres: $0.litres, amount: $0.amountInr,
+                 rate: $0.ratePerLitre, isFull: $0.fullTank,
+                 wasEdited: editedIDs.contains($0.id.uuidString))
+        }
+        return calculate(Input(mode: mode, claimedKmpl: vehicle.resolvedClaimedKmpl,
+                               fills: fills, reservePoints: reservePoints,
+                               chainBreaks: chainBreaks, intervalLimit: intervalLimit))
+    }
+
+    static func costPerKm(for segments: [Segment]) -> Double? {
+        guard !segments.isEmpty, segments.allSatisfy({ $0.fuelCost != nil }) else { return nil }
+        let km = segments.reduce(0) { $0 + $1.km }
+        let cost = segments.reduce(0) { $0 + ($1.fuelCost ?? 0) }
+        return km > 0 && cost > 0 ? cost / km : nil
+    }
+
+    private static func fuelCost(_ fills: [Fill]) -> Double? {
+        var total = 0.0
+        for fill in fills {
+            let cost = fill.amount > 0 ? fill.amount : fill.resolvedLitres * fill.rate
+            guard cost.isFinite, cost > 0 else { return nil }
+            total += cost
+        }
+        return total
     }
 
     static func calculate(_ input: Input) -> Result {
@@ -168,14 +212,23 @@ struct MileageCalculator {
 
         var valid: [Segment] = []
         var dropped: [DroppedSegment] = []
-        for (segment, dropReason) in candidates.suffix(8) {
-            if segment.km <= 0 {
+        let efficiencies = candidates.compactMap { segment, reason -> Double? in
+            guard reason == nil, segment.km.isFinite, segment.litres.isFinite,
+                  segment.km > 0, segment.litres > 0 else { return nil }
+            return segment.kmpl
+        }.sorted()
+        let median: Double? = efficiencies.isEmpty ? nil
+            : (efficiencies[(efficiencies.count - 1) / 2] + efficiencies[efficiencies.count / 2]) / 2
+        // Keep the claimed-mileage sanity check for reserve estimates.
+        let reference = input.mode == .reserve ? input.claimedKmpl ?? median : median
+        for (segment, dropReason) in candidates {
+            if !segment.km.isFinite || segment.km <= 0 {
                 dropped.append(DroppedSegment(segment: segment, reason: .nonPositiveDistance))
-            } else if segment.litres <= 0 {
+            } else if !segment.litres.isFinite || segment.litres <= 0 {
                 dropped.append(DroppedSegment(segment: segment, reason: .missingFuel))
             } else if let dropReason {
                 dropped.append(DroppedSegment(segment: segment, reason: dropReason))
-            } else if let claimed = input.claimedKmpl, claimed > 0,
+            } else if let claimed = reference, claimed > 0,
                       segment.kmpl < claimed * 0.4 || segment.kmpl > claimed * 2 {
                 dropped.append(DroppedSegment(
                     segment: segment,
@@ -190,6 +243,7 @@ struct MileageCalculator {
             }
         }
 
+        valid = Array(valid.suffix(input.intervalLimit))
         guard valid.count >= minimum else {
             return Result(kmpl: nil, validSegments: valid, droppedSegments: dropped)
         }
@@ -210,10 +264,12 @@ struct MileageCalculator {
             let included = fills.filter { $0.moment > start.moment && $0.moment <= end.moment }
             let litres = included.reduce(0) { $0 + $1.resolvedLitres }
             let chainBreak = input.chainBreaks.first { $0.moment > start.moment && $0.moment <= end.moment }
-            let reason: DropReason? = included.contains(where: \.wasEdited)
+            let reason: DropReason? = included.contains { $0.resolvedLitres <= 0 }
+                ? .missingFuel
+                : included.contains(where: \.wasEdited)
                 ? .editedOrDeletedLog
                 : chainBreak?.reason
-            return (Segment(date: end.moment.date, km: end.odoKm - start.odoKm, litres: litres), reason)
+            return (Segment(date: end.moment.date, km: end.odoKm - start.odoKm, litres: litres, fuelCost: fuelCost(included)), reason)
         }
     }
 
@@ -234,7 +290,7 @@ struct MileageCalculator {
                 ? .editedOrDeletedLog
                 : chainBreak?.reason
             return (
-                Segment(date: end.moment.date, km: (end.odoKm ?? 0) - (start.odoKm ?? 0), litres: litres),
+                Segment(date: end.moment.date, km: (end.odoKm != nil && start.odoKm != nil ? (end.odoKm ?? 0) - (start.odoKm ?? 0) : 0), litres: litres, fuelCost: fuelCost(included)),
                 reason
             )
         }

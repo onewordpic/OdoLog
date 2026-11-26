@@ -351,6 +351,74 @@ struct MileageCalculatorTests {
         #expect(result.droppedSegments.first?.reason == .editedOrDeletedLog)
     }
 
+    @Test func partialFillsWaitForFullEndpointAndIncludeTheirCost() {
+        let fills = [
+            fill(0, odo: 1000, litres: 10, amount: 1000, full: true),
+            fill(1, odo: 1100, litres: 2, amount: 200, full: false),
+            fill(2, odo: 1200, litres: 2, amount: 240, full: true),
+            fill(3, odo: 1400, litres: 4, amount: 400, full: true),
+            fill(4, odo: 1600, litres: 4, amount: 400, full: true),
+            fill(5, odo: 1700, litres: 10, amount: 1000, full: false)
+        ]
+        let result = MileageCalculator.calculate(.init(mode: .fullFill, claimedKmpl: nil, fills: fills))
+        #expect(result.kmpl == 50)
+        #expect(result.validSegments.map(\.litres) == [4, 4, 4])
+        #expect(abs((result.costPerKm ?? 0) - 1240.0 / 600) < 0.000001)
+    }
+
+    @Test func medianOutliersAreRemovedBeforeTakingLatestValidIntervals() {
+        var odo = 1000.0
+        var fills = [fill(0, odo: odo, litres: 2, full: true)]
+        for (index, km) in [100.0, 100, 100, 100, 100, 100, 100, 100, 10, 500].enumerated() {
+            odo += km
+            fills.append(fill(Double(index + 1), odo: odo, litres: 2, full: true))
+        }
+        let result = MileageCalculator.calculate(.init(mode: .fullFill, claimedKmpl: nil, fills: fills))
+        #expect(result.kmpl == 50)
+        #expect(result.validSegments.count == 8)
+        #expect(result.droppedSegments.count == 2)
+    }
+
+    @Test func garageIsolationAndDieselPetrolCosts() {
+        let vehicles = [
+            Vehicle(name: "i20", fuelType: .diesel, icon: .car, make: "Hyundai"),
+            Vehicle(name: "Bike one", fuelType: .petrol, icon: .bike),
+            Vehicle(name: "Bike two", fuelType: .petrol, icon: .bike)
+        ]
+        var logs: [Refuel] = []
+        for (index, vehicle) in vehicles.enumerated() {
+            let rate = vehicle.fuelType == .diesel ? 90.0 : 100.0
+            let distance = index == 0 ? 200.0 : 500.0
+            for step in 0...3 {
+                logs.append(Refuel(vehicleId: vehicle.id, refuelDate: "2026-01-01",
+                                   amountInr: 10 * rate, ratePerLitre: rate, litres: 0,
+                                   odoKm: 1000 + Double(step) * distance, fullTank: true,
+                                   createdAt: base.addingTimeInterval(Double(step))))
+            }
+        }
+        let car = MileageCalculator.calculate(vehicle: vehicles[0], refuels: logs.reversed())
+        #expect(car.kmpl == 20)
+        #expect(car.costPerKm == 4.5)
+        for bike in vehicles.dropFirst() {
+            let result = MileageCalculator.calculate(vehicle: bike, refuels: logs)
+            #expect(result.kmpl == 50)
+            #expect(result.costPerKm == 2)
+            #expect(result.validSegments.count == 3)
+        }
+    }
+
+    @Test func missingEndpointOrFuelDoesNotCreateFalseEfficiency() {
+        let missingOdo = MileageCalculator.Fill(date: "2026-01-01", createdAt: base,
+                                               odoKm: nil, litres: 2, isFull: true)
+        let result = MileageCalculator.calculate(.init(mode: .fullFill, claimedKmpl: nil, fills: [
+            missingOdo, fill(1, odo: 1100, litres: 2, full: true),
+            fill(2, odo: 1150, litres: 0, full: false),
+            fill(3, odo: 1200, litres: 2, full: true)
+        ]))
+        #expect(result.validSegments.isEmpty)
+        #expect(result.costPerKm == nil)
+    }
+
     private let base = Date(timeIntervalSince1970: 1_700_000_000)
 
     private func fill(_ offset: TimeInterval, odo: Double, litres: Double, amount: Double = 0, rate: Double = 0, full: Bool, edited: Bool = false) -> MileageCalculator.Fill {

@@ -48,6 +48,7 @@ struct RootView: View {
             }
         }
         .modifier(DrivingDashboardPresentation(canPresent: !showAddVehicle && logFuelVehicle == nil && reserveVehicle == nil))
+        .modifier(VehicleCareObserver())
         .tint(settings.accentColor)
         .fontDesign(.rounded)
         .tabBarMinimizeBehavior(.onScrollDown)
