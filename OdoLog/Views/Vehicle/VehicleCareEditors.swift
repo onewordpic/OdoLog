@@ -43,6 +43,7 @@ struct ServiceRuleEditor: View {
             }
         }
         .navigationTitle("Service reminder")
+        .keyboardDoneButton()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
@@ -142,6 +143,7 @@ struct VehicleDocumentEditor: View {
             }
         }
         .navigationTitle("Document")
+        .keyboardDoneButton()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(loadingPhoto) }

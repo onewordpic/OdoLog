@@ -59,6 +59,7 @@ struct VehicleDetailView: View {
             }
         }
         .navigationTitle(model.displayed?.name ?? "Vehicle")
+        .keyboardDoneButton()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -506,6 +507,7 @@ private struct MarkReserveSheet: View {
             }
         }
         .navigationTitle("Switched to reserve")
+        .keyboardDoneButton()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {

@@ -11,6 +11,7 @@ struct AuthView: View {
     @State private var name = ""
     @State private var isWorking = false
     @State private var errorText: String?
+    @State private var infoText: String?
 
     enum Mode {
         case signIn, signUp
@@ -101,6 +102,17 @@ struct AuthView: View {
                             .padding(12)
                             .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
+                        if mode == .signIn {
+                            HStack {
+                                Spacer()
+                                Button("Forgot password?") {
+                                    Task { await sendReset() }
+                                }
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(settings.accentColor)
+                            }
+                        }
+
                         Button {
                             Task { await submitEmail() }
                         } label: {
@@ -118,6 +130,13 @@ struct AuthView: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(!canSubmitEmail || isWorking)
+                    }
+                }
+
+                if let infoText {
+                    DashCard {
+                        Label(infoText, systemImage: "envelope.badge")
+                            .font(.subheadline)
                     }
                 }
 
@@ -154,6 +173,24 @@ struct AuthView: View {
         do {
             try await work()
             dismiss()
+        } catch {
+            errorText = friendly(error)
+        }
+    }
+
+    private func sendReset() async {
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        errorText = nil
+        infoText = nil
+        guard address.contains("@") else {
+            errorText = "Enter your email above first."
+            return
+        }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await store.sendPasswordReset(email: address)
+            infoText = "Reset link sent to \(address). Open it on this iPhone to set a new password."
         } catch {
             errorText = friendly(error)
         }

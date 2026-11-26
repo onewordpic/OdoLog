@@ -65,6 +65,8 @@ final class OdoLogStore {
     private var didMergeGuestThisSession = false
     private var hasCompletedInitialLoad = false
     var statusMessage: String?
+    /// True after opening a password-reset link, until a new password is saved.
+    var isRecoveringPassword = false
 
     func attach(modelContext: ModelContext) {
         self.modelContext = modelContext
@@ -79,6 +81,8 @@ final class OdoLogStore {
             for await (event, session) in SupabaseManager.client.auth.authStateChanges {
                 // Ignore token refreshes — they were forcing full data reloads and freezing the UI.
                 if event == .tokenRefreshed { continue }
+                // Arrived from a password-reset link: signed in, now ask for a new password.
+                if event == .passwordRecovery { self.isRecoveringPassword = true }
                 await self.apply(session: session)
             }
         }
@@ -378,6 +382,18 @@ final class OdoLogStore {
 
     func signIn(email: String, password: String) async throws {
         _ = try await SupabaseManager.client.auth.signIn(email: email, password: password)
+    }
+
+    /// Emails a reset link. Tapped on this iPhone it reopens OdoLog (odolog://auth-callback),
+    /// signs in, and the app asks for a new password. If that redirect isn't allowed in
+    /// Supabase, the link falls back to odolog.online, which asks there instead.
+    func sendPasswordReset(email: String) async throws {
+        try await SupabaseManager.client.auth.resetPasswordForEmail(email, redirectTo: AuthCallback.redirectURL)
+    }
+
+    func updatePassword(_ password: String) async throws {
+        _ = try await SupabaseManager.client.auth.update(user: UserAttributes(password: password))
+        isRecoveringPassword = false
     }
 
     func signInWithGoogle() async throws {

@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>OdoLog connects to your Bluetooth OBD-II adapter to read live engine data and fault codes.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>OdoLog uses your location while Dashboard is open to show GPS speed and estimate trip distance.</string>
 	<key>CFBundleDocumentTypes</key>

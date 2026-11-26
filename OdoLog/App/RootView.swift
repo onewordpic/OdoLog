@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 private enum AppTab: Hashable {
-    case log, analytics, garage, settings
+    case log, analytics, obd, garage, settings
 }
 
 private struct LogFuelButtonStyle: ButtonStyle {
@@ -39,6 +39,9 @@ struct RootView: View {
             }
             Tab("Analytics", systemImage: "chart.line.uptrend.xyaxis", value: AppTab.analytics) {
                 NavigationStack { AnalyticsView() }
+            }
+            Tab("OBD", systemImage: "gauge.with.dots.needle.67percent", value: AppTab.obd) {
+                NavigationStack { OBDView() }
             }
             Tab("Garage", systemImage: "car.fill", value: AppTab.garage) {
                 GarageView()
@@ -98,6 +101,7 @@ struct RootView: View {
         }
         .background { DashBackdrop() }
         .onAppear {
+            KeyboardDismisser.shared.install()
             store.attach(modelContext: modelContext)
             refreshQuickActions()
             openPendingQuickActionIfNeeded()
@@ -136,6 +140,13 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showAddVehicle) { NavigationStack { AddVehicleSheet() } }
+        .sheet(isPresented: Binding(
+            get: { store.isRecoveringPassword },
+            set: { if !$0 { store.isRecoveringPassword = false } }
+        )) {
+            NavigationStack { SetNewPasswordSheet() }
+                .presentationDetents([.medium])
+        }
         .sheet(item: $logFuelVehicle) { vehicle in NavigationStack { LogFuelSheet(vehicle: vehicle) } }
         .sheet(item: $reserveVehicle) { vehicle in
             NavigationStack {
@@ -153,6 +164,7 @@ struct RootView: View {
                     }
                 }
                 .navigationTitle("Start reserve")
+                .keyboardDoneButton()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {

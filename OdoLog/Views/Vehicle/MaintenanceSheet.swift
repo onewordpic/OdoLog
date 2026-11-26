@@ -61,6 +61,7 @@ struct MaintenanceSheet: View {
             if let errorText { Text(errorText).foregroundStyle(.red) }
         }
         .navigationTitle(isEditing ? "Edit service" : "Log service")
+        .keyboardDoneButton()
         .navigationSubtitle(vehicle.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

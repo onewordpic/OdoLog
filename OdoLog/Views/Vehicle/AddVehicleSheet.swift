@@ -87,6 +87,7 @@ struct AddVehicleSheet: View {
             }
         }
         .navigationTitle("Add vehicle")
+        .keyboardDoneButton()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

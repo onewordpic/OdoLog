@@ -391,6 +391,7 @@ struct DashboardView: View {
                     }
                 }
                 .navigationTitle("Start reserve")
+                .keyboardDoneButton()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {

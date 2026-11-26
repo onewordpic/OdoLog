@@ -103,6 +103,15 @@ struct LogFuelSheet: View {
                 labeledField("Rate", suffix: "₹/L", text: rateBinding, accessibility: "Rate per litre")
                 labeledField("Litres", suffix: "L", text: litresBinding, accessibility: "Litres")
                 labeledField("Odometer", suffix: "km", text: $odoText, accessibility: "Odometer in kilometres", required: true)
+                if existing == nil, OBDSession.shared.status.isConnected, OBDSession.shared.vehicleId == vehicle.id,
+                   let reading = OBDSession.shared.currentOdometer {
+                    Button {
+                        odoText = String(format: "%.0f", reading.value)
+                    } label: {
+                        Label("Use OBD reading: \(Format.km(reading.value))\(reading.isEstimate ? " (estimated)" : "")",
+                              systemImage: "dot.radiowaves.left.and.right")
+                    }
+                }
                 if usesReserveTap {
                     Toggle(isOn: $fullTank) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -209,6 +218,7 @@ struct LogFuelSheet: View {
             }
         }
         .navigationTitle(isEditing ? "Edit fill" : "Log fuel")
+        .keyboardDoneButton()
         .navigationSubtitle(selectedVehicle.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -249,6 +259,7 @@ struct LogFuelSheet: View {
                     }
                 }
                 .navigationTitle("Start reserve")
+                .keyboardDoneButton()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {

@@ -38,6 +38,7 @@ struct TripSheet: View {
             }
         }
         .navigationTitle("Log trip")
+        .keyboardDoneButton()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {

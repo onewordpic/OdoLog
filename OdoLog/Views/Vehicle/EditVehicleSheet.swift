@@ -111,6 +111,7 @@ struct EditVehicleSheet: View {
             }
         }
         .navigationTitle("Edit vehicle")
+        .keyboardDoneButton()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

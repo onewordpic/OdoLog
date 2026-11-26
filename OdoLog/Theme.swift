@@ -689,6 +689,21 @@ struct VehicleHeroCard: View {
         .foregroundStyle(.white)
         .padding(22)
         .frame(maxWidth: .infinity, minHeight: 220, maxHeight: 220, alignment: .leading)
+        .background(alignment: .bottomTrailing) {
+            // Still studio photo of the vehicle, behind the text and buttons.
+            if let asset = VehiclePhoto.asset(for: vehicle) {
+                Image(asset)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 172)
+                    .shadow(color: .black.opacity(0.35), radius: 10, y: 8)
+                    // Sits right of the name, clear of the price above and the buttons below.
+                    .padding(.trailing, 12)
+                    .padding(.bottom, 54)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .background(
             LinearGradient(
                 colors: [settings.accentColor, settings.accentColor.mixed(with: OdoPalette.terracottaDeep)],
