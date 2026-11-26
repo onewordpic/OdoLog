@@ -88,3 +88,50 @@ struct ELM327ParsingTests {
         #expect(bytes.flatMap { PID.speed.decode($0) } == 60)
     }
 }
+
+@Suite
+struct ComingUpTests {
+    private let cal = Calendar(identifier: .gregorian)
+    private func date(_ ymd: String) -> Date { Format.date(fromYMD: ymd)! }
+    private let now = Format.date(fromYMD: "2026-11-26")!
+
+    @Test
+    func mergesDocumentsRulesAndLogsMostUrgentFirst() {
+        let car = Vehicle(name: "i20", fuelType: .diesel, icon: .car, make: "Hyundai")
+        let insurance = VehicleDocument(vehicleID: car.id, name: "Insurance", expiryDate: date("2026-12-05"))
+        let puc = VehicleDocument(vehicleID: car.id, name: "PUC", expiryDate: date("2027-01-13"))
+        let oil = ServiceRule(vehicleID: car.id, name: "Engine oil", intervalKm: 10000, intervalMonths: 12,
+                              lastDoneOdo: 20000, lastDoneDate: date("2026-06-01"))
+        let items = UpcomingItem.build(vehicles: [car], rules: [oil], documents: [puc, insurance],
+                                       maintenance: [], odometer: { _ in 29_800 }, now: now, calendar: cal)
+        #expect(items.map(\.title) == ["Engine oil", "Insurance renewal", "PUC certificate"])
+        #expect(items.first?.kmLeft == 200)
+        #expect(items.first?.urgency == .soon)
+        #expect(items[1].daysLeft == 9)
+    }
+
+    @Test
+    func overdueComesFirstAndReadsOverdue() {
+        let bike = Vehicle(name: "Glamour", fuelType: .petrol, icon: .bike)
+        let expired = VehicleDocument(vehicleID: bike.id, name: "PUC", expiryDate: date("2026-11-20"))
+        let items = UpcomingItem.build(vehicles: [bike], rules: [], documents: [expired],
+                                       maintenance: [], odometer: { _ in nil }, now: now, calendar: cal)
+        #expect(items.first?.urgency == .overdue)
+        #expect(items.first?.dueText == "6d overdue")
+    }
+
+    @Test
+    func serviceLogNextServiceUsedOnlyWithoutMatchingRule() {
+        let car = Vehicle(name: "i20", fuelType: .diesel, icon: .car)
+        let log = MaintenanceLog(vehicleId: car.id, serviceDate: "2026-10-01", serviceType: "Oil change",
+                                 odoKm: 29_000, costInr: 3000, notes: nil, nextServiceOdoKm: 34_000, nextServiceDate: nil)
+        let withoutRule = UpcomingItem.build(vehicles: [car], rules: [], documents: [], maintenance: [log],
+                                             odometer: { _ in 29_500 }, now: now, calendar: cal)
+        #expect(withoutRule.map(\.kmLeft) == [4500])
+        let rule = ServiceRule(vehicleID: car.id, name: "Engine oil", intervalKm: 10000, intervalMonths: nil,
+                               lastDoneOdo: 29_000, lastDoneDate: date("2026-10-01"))
+        let withRule = UpcomingItem.build(vehicles: [car], rules: [rule], documents: [], maintenance: [log],
+                                          odometer: { _ in 29_500 }, now: now, calendar: cal)
+        #expect(withRule.map(\.title) == ["Engine oil"])
+    }
+}

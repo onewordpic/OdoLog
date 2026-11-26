@@ -29,6 +29,13 @@ struct DashboardView: View {
                     .accessibilityLabel("Open \(vehicle.displayName)")
                     bento(vehicle)
                     quickActions(vehicle)
+                    ComingUpSection(items: UpcomingItem.build(
+                        vehicles: store.vehicles,
+                        rules: care.rules,
+                        documents: care.documents,
+                        maintenance: store.allMaintenance,
+                        odometer: { store.careOdometer(for: $0) }
+                    ))
                 } else {
                     TwoToneTitle(muted: Format.greeting(name: store.displayName), bold: "Add your first vehicle")
                         .padding(.top, 12)
@@ -338,6 +345,7 @@ struct DashboardView: View {
 
     @AppStorage("odolog.home.vehicleID") private var homeVehicleRaw = ""
     @State private var serviceVehicle: Vehicle?
+    @State private var care = VehicleCareStore.shared
     @State private var tripVehicle: Vehicle?
 
     private var homeVehicle: Vehicle? {
