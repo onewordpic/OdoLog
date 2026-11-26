@@ -22,11 +22,7 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let vehicle = homeVehicle {
                     heroHeader(vehicle)
-                    Button { openVehicle = vehicle } label: {
-                        VehicleStage(vehicle: vehicle, height: 200)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Open \(vehicle.displayName)")
+                    vehicleCarousel(current: vehicle)
                     bento(vehicle)
                     quickActions(vehicle)
                     ComingUpSection(items: UpcomingItem.build(
@@ -352,6 +348,44 @@ struct DashboardView: View {
         store.vehicles.first { $0.id.uuidString == homeVehicleRaw }
             ?? store.preferredLogVehicle
             ?? store.vehicles.first
+    }
+
+    /// Swipe the photo left or right to switch vehicles; tap it to open the vehicle.
+    private func vehicleCarousel(current: Vehicle) -> some View {
+        let selection = Binding(
+            get: { current.id.uuidString },
+            set: { id in
+                guard id != homeVehicleRaw else { return }
+                UISelectionFeedbackGenerator().selectionChanged()
+                withAnimation(.snappy) { homeVehicleRaw = id }
+            }
+        )
+        return VStack(spacing: 6) {
+            TabView(selection: selection) {
+                ForEach(store.vehicles) { v in
+                    Button { openVehicle = v } label: {
+                        VehicleStage(vehicle: v, height: 200)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open \(v.displayName)")
+                    .tag(v.id.uuidString)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 200)
+            if store.vehicles.count > 1 {
+                HStack(spacing: 6) {
+                    ForEach(store.vehicles) { v in
+                        Capsule()
+                            .fill(v.id == current.id ? settings.accentColor : Color.primary.opacity(0.25))
+                            .frame(width: v.id == current.id ? 18 : 6, height: 6)
+                    }
+                }
+                .animation(.snappy, value: current.id)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Vehicle \((store.vehicles.firstIndex { $0.id == current.id } ?? 0) + 1) of \(store.vehicles.count). Swipe the photo to switch.")
+            }
+        }
     }
 
     private func heroHeader(_ vehicle: Vehicle) -> some View {
