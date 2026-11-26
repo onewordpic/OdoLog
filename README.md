@@ -1,8 +1,19 @@
 # OdoLog 🚗⛽
 
-OdoLog is an iOS app built with Swift and SwiftUI that tracks the real fuel efficiency of your bikes and cars from manual fuel logs. **Current version: 1.1**
+OdoLog is an iOS app built with Swift and SwiftUI that tracks the real fuel efficiency of your bikes and cars from manual fuel logs. **Current version: 1.2 — Brand-new look**
 
 [![Home Screen](home.PNG)](home.PNG) [![Analytics](analytics.PNG)](analytics.PNG) [![Change Log](changelog.PNG)](changelog.PNG)
+
+## ✨ What's new in 1.2 — Brand-new look
+
+- **New design:** true black with a lime accent, bigger numbers and calmer cards throughout.
+- **New tab bar:** a floating pill with a round lime Log fuel button (long-press to pick a vehicle or set reserve).
+- **New Home:** your vehicle front and centre with a studio photo, cards for fuel left, km/L, odometer, cost per km and this month's spend, quick actions, and a **Coming up** list of insurance, PUC and service dates.
+- **Drive dashboard:** full-screen speed, trip and fuel estimate. With OBD: exact speed, RPM and your current gear (learned from your driving), plus a g-meter from the phone's motion sensors for an upright vent mount.
+- **OBD tab:** Bluetooth LE ELM327 adapters for live gauges, check-engine fault codes (read and clear), drive recording saved as trips, and the odometer filled in when logging fuel. Demo mode included.
+- **Service & documents:** service reminders by km or months, and expiry alerts for insurance, PUC and more.
+- **Forgot password:** reset from the sign-in screen; the link opens OdoLog to set a new password.
+- **Keyboard:** tap anywhere to dismiss; number pads get a Done button.
 
 ## ✨ What's new in 1.1
 

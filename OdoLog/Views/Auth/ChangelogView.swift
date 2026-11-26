@@ -16,8 +16,44 @@ private struct ChangelogGroup: Identifiable {
 struct ChangelogView: View {
     private let releases: [ChangelogRelease] = [
         ChangelogRelease(
+            date: "26 November 2026",
+            title: "1.2 — Brand-new look",
+            groups: [
+                ChangelogGroup(title: "New design", items: [
+                    "A completely new look: true black with lime, bigger numbers and calmer cards.",
+                    "New floating tab bar with a round lime Log fuel button beside it. Long-press it to pick a vehicle or set reserve.",
+                ]),
+                ChangelogGroup(title: "New Home", items: [
+                    "Your vehicle front and centre, with a studio photo for the i20. Tap its name to switch vehicles.",
+                    "At-a-glance cards for fuel left, km/L, odometer, cost per km and this month’s spend.",
+                    "Quick actions for refuel, service, trip, and reserve or Drive.",
+                    "Coming up: insurance, PUC and service due dates across your vehicles, most urgent first.",
+                ]),
+                ChangelogGroup(title: "Drive dashboard", items: [
+                    "A full-screen driving dashboard with large speed, trip distance and a fuel estimate.",
+                    "With OBD connected: exact speed, RPM and your current gear, learned from your own driving.",
+                    "G-meter from the phone’s motion sensors, made for an upright vent mount. Double-tap it at a stop to zero.",
+                ]),
+                ChangelogGroup(title: "OBD", items: [
+                    "New OBD tab for Bluetooth LE ELM327 adapters: live gauges, battery voltage and fuel level.",
+                    "Read and clear check-engine fault codes, with plain-English descriptions.",
+                    "Record a drive and save it as a trip. Fill the odometer from OBD when logging fuel.",
+                    "Demo mode to try it without a car.",
+                ]),
+                ChangelogGroup(title: "Service & documents", items: [
+                    "Service reminders by kilometres or months, and expiry alerts for insurance, PUC and other documents.",
+                ]),
+                ChangelogGroup(title: "Account", items: [
+                    "Forgot password? on email sign-in. The reset link opens OdoLog so you can set a new password.",
+                ]),
+                ChangelogGroup(title: "Fixes", items: [
+                    "Tap anywhere to close the keyboard. Number pads get a Done button.",
+                ]),
+            ]
+        ),
+        ChangelogRelease(
             date: "3 October 2026",
-            title: "1.1 — Current version",
+            title: "1.1",
             groups: [
                 ChangelogGroup(title: "Home", items: [
                     "Switching to reserve now asks for your odometer reading.",
