@@ -1,44 +1,55 @@
-# OdoLog iOS
+# OdoLog for iPhone
 
-Native iPhone shell for the [OdoLog](https://odolog.online) PWA. The app loads the production web app in a `WKWebView`, so you get the full OdoLog experience without reimplementing the React/Supabase stack in Swift.
+A native SwiftUI app for OdoLog. It uses the same Supabase account as [odolog.online](https://odolog.online), so every iPhone and browser you sign in on shares one set of vehicles, refuels, services and trips. It also talks to Bluetooth LE OBD-II adapters for live engine data.
 
-## Requirements
+No third-party packages: Supabase is called over REST, charts use Swift Charts, 3D uses SceneKit and OBD uses CoreBluetooth.
 
-- macOS with **Xcode 16+** (full Xcode, not just Command Line Tools)
-- An Apple Developer account for device testing and App Store submission
-
-## Open & run
+## Run it
 
 1. Open `ios/OdoLog.xcodeproj` in Xcode.
-2. Select your **Team** under Signing & Capabilities (replace the empty `DEVELOPMENT_TEAM` in project settings).
-3. Choose an iPhone simulator or a connected device.
-4. Press **Run** (⌘R).
+2. Under **Signing & Capabilities**, pick your Team (free Apple ID is fine for your own phones).
+3. Choose your iPhone and press **Run** (⌘R). Repeat on each phone.
 
-The app opens `https://odolog.online/app` by default.
+Sign in with the same email and password you use on the web.
 
-## Local development
+Debug builds accept a `-seedDemo` launch argument (Scheme ▸ Run ▸ Arguments). It fills the on-device store with sample data. It never touches your account.
 
-To point the shell at a local dev server, edit `AppConfig.startURL` in `OdoLog/AppConfig.swift`:
+## Features
 
-```swift
-static let startURL = URL(string: "http://127.0.0.1:8080/app")!
-```
+| Area | What it does |
+|------|--------------|
+| Home | Vehicle hero (3D model, photo or symbol), fuel level, km/L, ₹/km, monthly spend, reminders, recent activity |
+| Vehicle | Mileage trend (full-tank method, same maths as the web app), refuel/service/trip logs with swipe to delete |
+| Drive (OBD) | Live speed, RPM, coolant, load, throttle, oil and intake temps, MAF, MAP, battery voltage, fuel level, odometer |
+| Fault codes | Reads stored and pending DTCs with descriptions; clears them |
+| Drive recording | Slide to record; distance from speed, fuel used from fuel-rate or MAF; saves as a trip |
+| Insights | Monthly spend by fuel/service/tolls, share breakdown, per-vehicle efficiency |
+| Reminders | Local notifications a week before and on insurance, PUC and next-service dates |
 
-For a physical device, use your Mac's LAN IP instead of `127.0.0.1`. You may need to add an App Transport Security exception in Xcode for plain `http` during local testing.
+## Sync
 
-## Architecture
+- Signed in: data lives in Supabase. Each device refreshes on launch, when it returns to the foreground, and on pull-to-refresh.
+- "Use without an account": data stays on that iPhone only.
+- Vehicle photos and 3D models are stored per device. The image URL field syncs.
 
-| File | Role |
-|------|------|
-| `OdoLogApp.swift` | App entry point |
-| `ContentView.swift` | Root UI with loading overlay |
-| `WebView.swift` | `WKWebView` wrapper, navigation policy, OAuth-friendly popups |
-| `AppConfig.swift` | Start URL and allowed host allowlist |
+## OBD adapters
 
-External links (non-OdoLog domains) open in Safari. Supabase auth and Google OAuth hosts are allowlisted for in-app navigation.
+Works with **Bluetooth LE** ELM327 adapters (Vgate iCar Pro BLE, Veepeak OBDCheck BLE, OBDLink CX, anything sold as "BLE" or "iOS"). Classic Bluetooth ELM327s can't be used by iPhone apps.
 
-## App Store notes
+Odometer comes from PID `A6` when the car supports it. Many cars, especially older ones, don't, so the app falls back to your last logged odometer plus distance driven (shown as "est.").
 
-- Bundle ID: `online.odolog.app`
-- Portrait-only, iPhone-targeted (matches the PWA manifest)
-- Requires network connectivity (no offline bundle yet)
+Use **Try demo mode** on the Drive tab to explore without a car.
+
+## 3D model of your car
+
+Edit a vehicle ▸ **Import 3D model** and pick a `.usdz` (also `.scn`, `.obj`, `.dae`) from Files. It shows as a slowly rotating turntable you can drag to spin. Convert `.glb`/`.fbx` with Apple's free Reality Converter first.
+
+## Layout
+
+| Folder | Contents |
+|--------|----------|
+| `App/` | Entry point, root view, tab shell |
+| `Core/` | Models, Supabase REST client, cloud/local backends, app state, mileage engine, reminders |
+| `OBD/` | BLE transport, ELM327 protocol and PID decoding, DTC library, session/polling, demo adapter |
+| `Features/` | Screens: Home, Vehicle, Forms, OBD, Insights, Settings, Welcome |
+| `UI/` | Theme, gauges, pill tab bar, slide-to-act, vehicle media and 3D view |

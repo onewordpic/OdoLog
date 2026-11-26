@@ -3,25 +3,20 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 77;
 	objects = {
 
-/* Begin PBXBuildFile section */
-		A10000010000000000000001 /* OdoLogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000001 /* OdoLogApp.swift */; };
-		A10000010000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000002 /* ContentView.swift */; };
-		A10000010000000000000003 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000003 /* WebView.swift */; };
-		A10000010000000000000004 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000004 /* AppConfig.swift */; };
-		A10000010000000000000005 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000005 /* Assets.xcassets */; };
-/* End PBXBuildFile section */
-
 /* Begin PBXFileReference section */
-		A20000010000000000000001 /* OdoLogApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OdoLogApp.swift; sourceTree = "<group>"; };
-		A20000010000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		A20000010000000000000003 /* WebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebView.swift; sourceTree = "<group>"; };
-		A20000010000000000000004 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
-		A20000010000000000000005 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A30000010000000000000001 /* OdoLog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OdoLog.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A50000010000000000000002 /* OdoLog */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = OdoLog;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		A40000010000000000000001 /* Frameworks */ = {
@@ -40,18 +35,6 @@
 				A50000010000000000000002 /* OdoLog */,
 				A50000010000000000000003 /* Products */,
 			);
-			sourceTree = "<group>";
-		};
-		A50000010000000000000002 /* OdoLog */ = {
-			isa = PBXGroup;
-			children = (
-				A20000010000000000000001 /* OdoLogApp.swift */,
-				A20000010000000000000002 /* ContentView.swift */,
-				A20000010000000000000003 /* WebView.swift */,
-				A20000010000000000000004 /* AppConfig.swift */,
-				A20000010000000000000005 /* Assets.xcassets */,
-			);
-			path = OdoLog;
 			sourceTree = "<group>";
 		};
 		A50000010000000000000003 /* Products */ = {
@@ -76,6 +59,9 @@
 			buildRules = (
 			);
 			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A50000010000000000000002 /* OdoLog */,
 			);
 			name = OdoLog;
 			productName = OdoLog;
@@ -120,7 +106,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A10000010000000000000005 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -131,10 +116,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A10000010000000000000001 /* OdoLogApp.swift in Sources */,
-				A10000010000000000000002 /* ContentView.swift in Sources */,
-				A10000010000000000000003 /* WebView.swift in Sources */,
-				A10000010000000000000004 /* AppConfig.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -200,6 +181,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = OdoLog;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "OdoLog connects to your Bluetooth OBD-II adapter to read live engine data and fault codes.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -217,6 +199,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
@@ -232,6 +215,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = OdoLog;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "OdoLog connects to your Bluetooth OBD-II adapter to read live engine data and fault codes.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -249,6 +233,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
