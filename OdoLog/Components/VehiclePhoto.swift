@@ -5,6 +5,7 @@ import SwiftUI
 enum VehiclePhoto {
     private static let catalog: [(keywords: [String], registration: String?, asset: String)] = [
         (["i20"], "KL01BG5088", "CarI20"),
+        (["glamour"], nil, "BikeGlamour"),
     ]
 
     static func asset(for vehicle: Vehicle) -> String? {
