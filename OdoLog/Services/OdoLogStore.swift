@@ -384,6 +384,17 @@ final class OdoLogStore {
         _ = try await SupabaseManager.client.auth.signIn(email: email, password: password)
     }
 
+    /// Supabase accounts are keyed by email, so a username maps to `<username>@odolog.app`.
+    /// That address is never emailed; it only names the account. A full email also works.
+    static func accountEmail(for username: String) -> String {
+        let name = username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return name.contains("@") ? name : "\(name)@odolog.app"
+    }
+
+    func signIn(username: String, password: String) async throws {
+        try await signIn(email: Self.accountEmail(for: username), password: password)
+    }
+
     /// Emails a reset link. Tapped on this iPhone it reopens OdoLog (odolog://auth-callback),
     /// signs in, and the app asks for a new password. If that redirect isn't allowed in
     /// Supabase, the link falls back to odolog.online, which asks there instead.

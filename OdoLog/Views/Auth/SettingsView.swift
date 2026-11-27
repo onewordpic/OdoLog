@@ -24,7 +24,7 @@ struct SettingsView: View {
         Form {
             Section {
                 if store.isSignedIn {
-                    LabeledContent("Signed in as", value: store.email ?? "Account")
+                    LabeledContent("Signed in as", value: store.email.map { $0.hasSuffix("@odolog.app") ? String($0.dropLast("@odolog.app".count)) : $0 } ?? "Account")
                     Button("Sign out", role: .destructive) {
                         Task { try? await store.signOut() }
                     }
@@ -107,7 +107,7 @@ struct SettingsView: View {
                 Text("Display")
             } footer: {
                 Text(settings.appearance == .amoled
-                     ? "AMOLED uses a true-black background so OLED pixels stay off. Liquid Glass is optional."
+                     ? "AMOLED puts true-black cards on a colour gradient. Liquid Glass is optional."
                      : "Optional iOS glass on cards. Off keeps the soft dashboard cards.")
             }
 

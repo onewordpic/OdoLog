@@ -197,13 +197,14 @@ final class AppSettings {
     }
 
     func cardColor(for scheme: ColorScheme) -> Color {
-        if usesAmoled { return OdoPalette.cardDark }
+        // AMOLED: true-black cards that punch out of the gradient behind them.
+        if usesAmoled { return .black }
         return scheme == .dark ? Color(red: 0.16, green: 0.15, blue: 0.14) : .white
     }
 
     /// Row colour inside forms: near-black for AMOLED, warm grey for Dark, white for Light.
     func formRowColor(for scheme: ColorScheme) -> Color {
-        if usesAmoled { return OdoPalette.cardDark }
+        if usesAmoled { return .black }
         return scheme == .dark ? Color(red: 0.16, green: 0.15, blue: 0.14) : .white
     }
 
@@ -302,7 +303,18 @@ struct DashBackdrop: View {
     var body: some View {
         ZStack {
             settings.canvasColor(for: scheme)
-            if !settings.usesAmoled {
+            if settings.usesAmoled {
+                // Accent-tinted gradient behind true-black cards.
+                LinearGradient(
+                    stops: [
+                        .init(color: settings.accentColor.opacity(0.42), location: 0),
+                        .init(color: settings.accentColor.opacity(0.10), location: 0.38),
+                        .init(color: settings.accentTertiary.opacity(0.10), location: 0.68),
+                        .init(color: settings.accentTertiary.opacity(0.34), location: 1),
+                    ],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+            } else {
                 Circle()
                     .fill(settings.accentColor.opacity(scheme == .dark ? 0.22 : 0.14))
                     .frame(width: 280)

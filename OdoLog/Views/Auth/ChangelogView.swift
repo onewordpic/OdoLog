@@ -37,8 +37,12 @@ struct ChangelogView: View {
                 ChangelogGroup(title: "Service", items: [
                     "Kilometre-based services are forecast from how far each vehicle usually goes in a day, so the alert arrives on time even if you don’t open OdoLog.",
                 ]),
+                ChangelogGroup(title: "Account", items: [
+                    "OdoLog now runs on its own server instead of Lovable's. Sign in with a username and password; no sign-up or emails.",
+                ]),
                 ChangelogGroup(title: "Look & clean-up", items: [
-                    "Dark and AMOLED now look different everywhere: Dark is a warm dark grey, AMOLED is strictly true black, including settings and every sheet.",
+                    "New app icon: a fuel gauge in lime on black.",
+                    "Dark and AMOLED now look different everywhere: Dark is a warm dark grey; AMOLED puts true-black cards on a colour gradient, including settings and every sheet.",
                     "Settings ▸ Advanced ▸ Clean up removes fills that were logged twice.",
                 ]),
             ]
