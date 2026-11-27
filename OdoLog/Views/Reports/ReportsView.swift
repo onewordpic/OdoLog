@@ -65,6 +65,7 @@ struct ReportsView: View {
             }
             .padding(16)
         }
+        .background { DashBackdrop() }
         .navigationTitle("Reports")
         .navigationBarTitleDisplayMode(.large)
     }

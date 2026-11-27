@@ -4,6 +4,16 @@
 <dict>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>OdoLog connects to your Bluetooth OBD-II adapter to read live engine data and fault codes.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>OdoLog uses the camera to read the odometer from a photo of your dash. The photo stays on this iPhone.</string>
+    <key>NSMotionUsageDescription</key>
+    <string>OdoLog notices when you start driving so it can connect to your OBD adapter and record the trip.</string>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>bluetooth-central</string>
+    </array>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>OdoLog uses your location while Dashboard is open to show GPS speed and estimate trip distance.</string>
 	<key>CFBundleDocumentTypes</key>

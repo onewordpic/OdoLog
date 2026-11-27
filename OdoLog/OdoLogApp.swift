@@ -15,6 +15,8 @@ struct OdoLogApp: App {
         let store = OdoLogStore()
         _store = State(initialValue: store)
         AppDependencyManager.shared.add(dependency: store)
+        // Early, so iOS can hand back a Bluetooth connection it made while OdoLog was closed.
+        AutoDrive.shared.start(store: store)
     }
 
     var body: some Scene {
@@ -25,6 +27,7 @@ struct OdoLogApp: App {
                 .environment(fuelPrices)
                 .environment(weather)
                 .preferredColorScheme(settings.appearance.colorScheme)
+                .formStyle(OdoFormStyle())
                 .onOpenURL { url in
                     Task { await handleOpen(url) }
                 }
@@ -44,6 +47,7 @@ struct OdoLogApp: App {
     }
 
     private func handleOpen(_ url: URL) async {
+        if QuickActionsRouter.shared.handle(url: url, vehicles: store.vehicles) { return }
         if url.scheme?.lowercased() == "odolog" {
             await store.handleAuthURL(url)
             return

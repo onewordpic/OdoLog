@@ -127,6 +127,7 @@ struct AnalyticsView: View {
             }
             .padding(16)
         }
+        .background { DashBackdrop() }
         .navigationTitle("Analytics")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {

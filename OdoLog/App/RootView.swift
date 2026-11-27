@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftData
 import SwiftUI
 
@@ -61,11 +62,13 @@ struct RootView: View {
         .onAppear {
             KeyboardDismisser.shared.install()
             store.attach(modelContext: modelContext)
+            AutoDrive.shared.start(store: store)
             refreshQuickActions()
             openPendingQuickActionIfNeeded()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                AutoDrive.shared.start(store: store)
                 refreshQuickActions()
                 openPendingQuickActionIfNeeded()
                 // Defer reminders off the first frames so Garage stays responsive.
@@ -77,6 +80,11 @@ struct RootView: View {
         }
         .onChange(of: store.vehicles.count) { _, _ in
             refreshQuickActions()
+            OdoLogAppShortcuts.updateAppShortcutParameters()
+        }
+        // NFC tag links and Shortcuts can arrive while OdoLog is already open.
+        .onChange(of: QuickActionsRouter.shared.pendingLogFuel) { _, pending in
+            if pending { openPendingQuickActionIfNeeded() }
         }
         .onChange(of: fuelPrices.city) { _, city in
             Task { await weather.refresh(for: city) }
@@ -223,7 +231,12 @@ struct RootView: View {
 
     private func openPendingQuickActionIfNeeded() {
         guard QuickActionsRouter.shared.consumeLogFuel() else { return }
-        startLogFuel()
+        if let id = QuickActionsRouter.shared.takeVehicleID(), let vehicle = store.vehicle(id: id) {
+            selectedTab = .log
+            logFuelVehicle = vehicle
+        } else {
+            startLogFuel()
+        }
     }
 
     private func refreshQuickActions() {

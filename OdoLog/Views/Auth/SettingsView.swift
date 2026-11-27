@@ -356,7 +356,7 @@ private struct AccentPickerView: View {
     private let columns = [GridItem(.adaptive(minimum: 72), spacing: 12)]
 
     var body: some View {
-        List {
+        List { Group {
             Section("Presets") {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(AccentChoice.presets) { accent in
@@ -404,7 +404,7 @@ private struct AccentPickerView: View {
             } footer: {
                 Text("Pick any colour with the system picker, or choose a preset above.")
             }
-        }
+        }.odoRowBackground() }.odoListBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Accent colour")
     }

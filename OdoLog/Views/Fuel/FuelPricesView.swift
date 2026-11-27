@@ -12,7 +12,7 @@ struct FuelPricesView: View {
     }
 
     var body: some View {
-        List {
+        List { Group {
             Section {
                 if fuelPrices.isLoading {
                     ProgressView("Fetching today’s rates…")
@@ -57,7 +57,7 @@ struct FuelPricesView: View {
                     .accessibilityHint("Loads petrol, diesel, and CNG rates for \(city)")
                 }
             }
-        }
+        }.odoRowBackground() }.odoListBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Fuel prices")
         .searchable(text: $query, prompt: "Search cities")

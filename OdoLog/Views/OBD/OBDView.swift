@@ -10,9 +10,12 @@ struct OBDView: View {
     @State private var showCodes = false
     @State private var logFuelVehicle: Vehicle?
     @State private var finishedDrive: DriveBox?
+    @State private var auto = AutoDrive.shared
 
     private var vehicle: Vehicle? {
-        store.vehicles.first { $0.id == (obd.vehicleId ?? vehicleID) } ?? store.vehicles.first
+        // Defaults to the car: OBD adapters are for cars, not bikes.
+        store.vehicles.first { $0.id == (obd.vehicleId ?? vehicleID) }
+            ?? store.vehicles.first { $0.icon == .car } ?? store.vehicles.first
     }
 
     var body: some View {
@@ -85,6 +88,7 @@ struct OBDView: View {
                 .disabled(isBusy)
             }
         }
+        autoCard
         DashCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Works with").font(.headline)
@@ -135,6 +139,7 @@ struct OBDView: View {
         }
 
         driveSection
+        autoCard
 
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             GaugeCard(pid: .coolantTemp, value: obd.values[.coolantTemp])
@@ -167,6 +172,27 @@ struct OBDView: View {
         if let v = vehicle, v.fuelType.isFuelable {
             OdoPrimaryButton(title: "Log fuel for \(v.displayName)", systemImage: "fuelpump.fill") {
                 logFuelVehicle = v
+            }
+        }
+    }
+
+    private var autoCard: some View {
+        DashCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(isOn: $auto.enabled) {
+                    Label("Auto-connect and record", systemImage: "car.badge.gearshape")
+                        .font(.headline)
+                }
+                .tint(settings.accentColor)
+                .disabled(!obd.canReconnect && !auto.enabled)
+                Text(obd.canReconnect
+                     ? "Connects when your adapter powers on with the ignition, even with OdoLog closed. Drives start recording above \(Int(AutoDrive.startSpeedKmh)) km/h and are saved as trips after 3 minutes stopped or when you switch off."
+                     : "Connect your adapter once, then turn this on.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if let saved = auto.lastSaved {
+                    Label(saved, systemImage: "checkmark.circle.fill")
+                        .font(.caption).foregroundStyle(settings.accentColor)
+                }
             }
         }
     }
@@ -224,7 +250,7 @@ struct AdapterPickerView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            List { Group {
                 Section {
                     switch obd.ble.state {
                     case .poweredOff: Label("Bluetooth is off. Turn it on in Control Center.", systemImage: "bolt.horizontal.circle")
@@ -259,7 +285,7 @@ struct AdapterPickerView: View {
                 } footer: {
                     Text("Adapters usually show up as OBDII, IOS-Vlink, VEEPEAK or OBDLink.")
                 }
-            }
+            }.odoRowBackground() }.odoListBackground()
             .navigationTitle("Nearby adapters")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -279,7 +305,7 @@ struct DTCView: View {
     @State private var error: String?
 
     var body: some View {
-        List {
+        List { Group {
             if obd.codes.isEmpty {
                 Section {
                     ContentUnavailableView("All clear", systemImage: "checkmark.shield.fill",
@@ -305,7 +331,7 @@ struct DTCView: View {
                     Text("Clearing codes turns off the check-engine light but doesn't fix the cause. It also resets emissions readiness monitors.")
                 }
             }
-        }
+        }.odoRowBackground() }.odoListBackground()
         .navigationTitle("Fault codes")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await obd.scanCodes() }

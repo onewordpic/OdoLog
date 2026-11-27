@@ -56,6 +56,16 @@ final class OBDSession {
     @ObservationIgnored private var fuelType: FuelType = .petrol
     @ObservationIgnored private var gears = GearEstimator()
     @ObservationIgnored private var gearSamplesSinceSave = 0
+    /// Called after every polling cycle (auto-record uses it).
+    @ObservationIgnored var onSample: (() -> Void)?
+    /// Called when the adapter drops out on its own (usually the ignition going off).
+    @ObservationIgnored var onDrop: (() -> Void)?
+    /// Called just before a manual disconnect, while any drive is still in progress.
+    @ObservationIgnored var onWillDisconnect: (() -> Void)?
+
+    private static let lastVehicleKey = "odolog.obd.lastVehicle"
+    /// Vehicle the adapter was last used with; auto-connect reuses it.
+    static var lastVehicleId: UUID? { UserDefaults.standard.string(forKey: lastVehicleKey).flatMap(UUID.init) }
 
     /// Estimated gear from speed ÷ RPM, learned per vehicle ("N" when coasting/idle).
     var gear: String? { gears.gear(speed: values[.speed], rpm: values[.rpm]) }
@@ -88,6 +98,16 @@ final class OBDSession {
 
     var canReconnect: Bool { ble.lastAdapterId != nil }
 
+    /// Takes over a connection that iOS made on its own (auto-connect).
+    func adopt(_ transport: BLETransport, vehicle: Vehicle?) async {
+        guard !status.isConnected else { return }
+        status = .connecting(transport.name)
+        transport.onDisconnect = { [weak self] in
+            Task { @MainActor in self?.handleDrop() }
+        }
+        await start(with: transport, vehicle: vehicle)
+    }
+
     func connectDemo(vehicle: Vehicle?) async {
         status = .connecting("Demo adapter")
         let odo = vehicle.flatMap { store?.lastOdo(for: $0.id) } ?? 24_816
@@ -97,6 +117,9 @@ final class OBDSession {
     private func start(with transport: OBDTransport, vehicle: Vehicle?) async {
         adapterName = transport.name
         vehicleId = vehicle?.id
+        if let id = vehicle?.id, !(transport is SimulatedTransport) {
+            UserDefaults.standard.set(id.uuidString, forKey: Self.lastVehicleKey)
+        }
         fuelType = vehicle?.fuelType ?? .petrol
         gears = vehicle.map { GearEstimator.load(for: $0.id) } ?? GearEstimator()
         status = .initializing
@@ -117,6 +140,7 @@ final class OBDSession {
     }
 
     func disconnect() {
+        onWillDisconnect?()
         if let id = vehicleId { gears.save(for: id) }
         pollTask?.cancel()
         pollTask = nil
@@ -126,6 +150,7 @@ final class OBDSession {
         status = .disconnected
         UIApplication.shared.isIdleTimerDisabled = false
         persistReadings()
+        if !DriveLiveActivity.dashboardOpen { DriveLiveActivity.end() }
     }
 
     private func handleDrop() {
@@ -135,6 +160,8 @@ final class OBDSession {
         persistReadings()
         UIApplication.shared.isIdleTimerDisabled = false
         status = .failed("Lost connection to the adapter.")
+        onDrop?()
+        if drive == nil, !DriveLiveActivity.dashboardOpen { DriveLiveActivity.end() }
     }
 
     // MARK: Polling
@@ -157,6 +184,8 @@ final class OBDSession {
                     }
                     self.learnGear()
                     self.integrateDrive()
+                    self.onSample?()
+                    self.pushLiveActivity()
                     cycle += 1
                 }
                 try? await Task.sleep(for: .milliseconds(150))
@@ -254,11 +283,24 @@ final class OBDSession {
         d.startOdo = currentOdometer?.value
         drive = d
         lastSample = Date()
+        let name = vehicleId.flatMap { store?.vehicle(id: $0)?.displayName } ?? adapterName ?? "Drive"
+        DriveLiveActivity.ensureStarted(vehicleName: name)
+        pushLiveActivity()
     }
 
     func finishDrive() -> RecordedDrive? {
-        defer { drive = nil }
+        defer {
+            drive = nil
+            if !DriveLiveActivity.dashboardOpen { DriveLiveActivity.end() }
+        }
         persistReadings()
         return drive
+    }
+
+    /// While recording (and the Drive dashboard isn't feeding its own numbers), keep the
+    /// Dynamic Island current.
+    private func pushLiveActivity() {
+        guard let drive, !DriveLiveActivity.dashboardOpen else { return }
+        DriveLiveActivity.update(speedKmh: values[.speed], gear: gear, distanceKm: drive.distanceKm, recording: true)
     }
 }

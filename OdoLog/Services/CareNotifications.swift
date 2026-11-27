@@ -17,7 +17,8 @@ enum CareNotifications {
                 plans += care.rules.filter { $0.vehicleID == vehicle.id }.flatMap {
                     CareAlertPlan.service($0.resolved(using: store.allMaintenance),
                                           vehicleName: vehicle.displayName,
-                                          odometer: store.careOdometer(for: vehicle.id), now: now)
+                                          odometer: store.careOdometer(for: vehicle.id), now: now,
+                                          kmPerDay: store.dailyKm(for: vehicle.id, now: now))
                 }
                 plans += care.documents.filter { $0.vehicleID == vehicle.id }.flatMap {
                     CareAlertPlan.document($0, vehicleName: vehicle.displayName, now: now)

@@ -5,6 +5,7 @@ struct EditVehicleSheet: View {
     @Environment(\.dismiss) private var dismiss
     let vehicle: Vehicle
 
+    @State private var linkCopied = false
     @State private var name: String
     @State private var fuelType: FuelType
     @State private var icon: VehicleIconKind
@@ -105,6 +106,23 @@ struct EditVehicleSheet: View {
                 } footer: {
                     Text("Only some bikes have a reserve tap (often carbureted). Fuel-injected bikes usually don’t. Leave off if yours has none. Size varies by bike.")
                 }
+            }
+            Section {
+                let link = QuickActionsRouter.logFuelURL(for: vehicle.id).absoluteString
+                Text(link)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                Button {
+                    UIPasteboard.general.string = link
+                    linkCopied = true
+                } label: {
+                    Label(linkCopied ? "Copied" : "Copy link", systemImage: linkCopied ? "checkmark" : "doc.on.doc")
+                }
+            } header: {
+                Text("NFC tag")
+            } footer: {
+                Text("Write this link to a tag on \(vehicle.displayName) and tapping it opens straight to its fuel log. Or, for no banner to tap, make a Shortcuts automation (NFC ▸ Run Immediately) with the action \u{201C}Log fuel for vehicle\u{201D}.")
             }
             if let errorText {
                 Text(errorText).foregroundStyle(.red).font(.footnote)

@@ -16,6 +16,34 @@ private struct ChangelogGroup: Identifiable {
 struct ChangelogView: View {
     private let releases: [ChangelogRelease] = [
         ChangelogRelease(
+            date: "27 November 2026",
+            title: "1.3 — Smarter fuel",
+            groups: [
+                ChangelogGroup(title: "Fuel level", items: [
+                    "Optionally read the gauge after a fill: needle in eighths for cars, bars for bikes. The fuel bar on Home now starts from that reading instead of assuming a full tank.",
+                    "Check fuel: tap the Fuel card any time between fills, enter the odometer and where the gauge sits, and the bar follows your gauge from there.",
+                    "Every gauge reading teaches OdoLog your real km/L, so the estimate gets steadier the more you check.",
+                ]),
+                ChangelogGroup(title: "Faster logging", items: [
+                    "Read from dash photo: take or pick a photo of the dash and the odometer fills itself in. It all happens on the phone.",
+                    "NFC tags: each vehicle has a link (Edit vehicle ▸ NFC tag) to write to a tag, or use the new “Log fuel for vehicle” Shortcuts action. Tapping it opens straight to that vehicle’s fuel log.",
+                    "Log fuel puts the tank gauge right under the odometer, with brand and notes below it.",
+                ]),
+                ChangelogGroup(title: "Driving", items: [
+                    "Auto-connect and record (OBD tab): OdoLog connects when your adapter powers on with the ignition, records drives above 8 km/h and saves them as trips, even with the app closed.",
+                    "Live Activity: speed, gear, distance and time in the Dynamic Island and on the Lock Screen while you drive.",
+                    "The OBD tab now defaults to your car.",
+                ]),
+                ChangelogGroup(title: "Service", items: [
+                    "Kilometre-based services are forecast from how far each vehicle usually goes in a day, so the alert arrives on time even if you don’t open OdoLog.",
+                ]),
+                ChangelogGroup(title: "Look & clean-up", items: [
+                    "Dark and AMOLED now look different everywhere: Dark is a warm dark grey, AMOLED is strictly true black, including settings and every sheet.",
+                    "Settings ▸ Advanced ▸ Clean up removes fills that were logged twice.",
+                ]),
+            ]
+        ),
+        ChangelogRelease(
             date: "26 November 2026",
             title: "1.2 — Brand-new look",
             groups: [
@@ -145,6 +173,7 @@ struct ChangelogView: View {
         }
         .scrollContentBackground(.hidden)
         .fontDesign(.rounded)
+        .background { DashBackdrop() }
         .navigationTitle("What’s new")
         .navigationBarTitleDisplayMode(.inline)
     }

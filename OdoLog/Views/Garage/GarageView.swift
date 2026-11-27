@@ -96,6 +96,7 @@ struct GarageView: View {
                 }
                 .padding(16)
             }
+            .background { DashBackdrop() }
             .navigationTitle("Garage")
             .navigationDestination(for: GarageRoute.self) { route in
                 switch route {

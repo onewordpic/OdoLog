@@ -12,10 +12,38 @@ final class QuickActionsRouter {
     static let shared = QuickActionsRouter()
 
     private(set) var pendingLogFuel = false
+    /// Vehicle to log for (from an NFC tag link or the per-vehicle Shortcuts action).
+    private(set) var pendingVehicleID: UUID?
 
     @MainActor
-    func requestLogFuel() {
+    func requestLogFuel(vehicleID: UUID? = nil) {
+        pendingVehicleID = vehicleID
         pendingLogFuel = true
+    }
+
+    @MainActor
+    func takeVehicleID() -> UUID? {
+        defer { pendingVehicleID = nil }
+        return pendingVehicleID
+    }
+
+    /// `odolog://log-fuel?vehicle=<id>`, the link to write on a vehicle's NFC tag.
+    static func logFuelURL(for vehicleID: UUID) -> URL {
+        URL(string: "odolog://log-fuel?vehicle=\(vehicleID.uuidString)")!
+    }
+
+    /// Handles `odolog://log-fuel[?vehicle=<id or name>]`. Returns false for other links.
+    @MainActor
+    func handle(url: URL, vehicles: [Vehicle]) -> Bool {
+        guard url.scheme?.lowercased() == "odolog", url.host?.lowercased() == "log-fuel" else { return false }
+        let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first { $0.name == "vehicle" }?.value
+        let match = value.flatMap { v in
+            UUID(uuidString: v).flatMap { id in vehicles.first { $0.id == id } }
+                ?? vehicles.first { $0.displayName.localizedCaseInsensitiveCompare(v) == .orderedSame }
+        }
+        requestLogFuel(vehicleID: match?.id)
+        return true
     }
 
     @MainActor

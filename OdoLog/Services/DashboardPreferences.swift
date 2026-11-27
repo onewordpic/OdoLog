@@ -24,9 +24,10 @@ final class DashboardPreferences {
         _ = revision
         let saved = defaults.double(forKey: "dashboard.tank.\(vehicle.id)")
         if saved.isFinite, saved > 0 { return saved }
-        // Factory tank sizes: Hyundai i20 (45 L), Hero Glamour Fi (10 L). Matches "i 20" too.
+        // Factory tank sizes: Hyundai i20 (45 L), Hero Glamour Fi (10 L), RE Bullet 350 (13.5 L). Matches "i 20" too.
         if VehicleIdentity.mentions(vehicle, "i20") { return 45 }
         if VehicleIdentity.mentions(vehicle, "glamour") { return 10 }
+        if VehicleIdentity.mentions(vehicle, "bullet") { return 13.5 }
         return nil
     }
 

@@ -57,7 +57,7 @@ struct VehicleCareView: View {
     private var care: VehicleCareStore { .shared }
 
     var body: some View {
-        List {
+        List { Group {
             if authorization == .denied {
                 Section {
                     Text("Notifications are off. Your reminders still appear in OdoLog.")
@@ -118,7 +118,7 @@ struct VehicleCareView: View {
                 Text("Reminders, documents and photos are stored on this device. Date alerts work while OdoLog is closed. Mileage alerts update when you save an odometer or open the app.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-        }
+        }.odoRowBackground() }.odoListBackground()
         .navigationTitle("Service & documents")
         .sheet(item: $editingRule, onDismiss: reminderSaved) { rule in
             NavigationStack { ServiceRuleEditor(rule: rule) }

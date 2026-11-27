@@ -60,6 +60,7 @@ struct VehicleDetailView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .background { DashBackdrop() }
         .navigationTitle(model.displayed?.name ?? "Vehicle")
         .keyboardDoneButton()
         .navigationBarTitleDisplayMode(.inline)

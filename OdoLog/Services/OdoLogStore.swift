@@ -609,6 +609,7 @@ final class OdoLogStore {
         return vehicle
     }
 
+    @discardableResult
     func addRefuel(
         vehicleId: UUID,
         date: Date,
@@ -621,7 +622,7 @@ final class OdoLogStore {
         fuelSubtype: FuelSubtype?,
         fuelBrand: FuelBrand?,
         tankState: TankState?
-    ) async throws {
+    ) async throws -> UUID {
         guard let odoKm, odoKm > 0 else { throw OdoLogError.odoRequired }
         if Self.strictOdoEnabled, let last = lastOdo(for: vehicleId, excluding: nil), odoKm <= last {
             throw OdoLogError.odoTooLow(last: last)
@@ -654,6 +655,7 @@ final class OdoLogStore {
             clearReserve(for: vehicleId, at: odoKm, date: date, note: "Cleared on refuel")
         }
         await pushOrEnqueue(.upsertRefuel(refuel))
+        return refuel.id
     }
 
     func updateRefuel(
@@ -718,12 +720,40 @@ final class OdoLogStore {
     }
 
     func deleteRefuel(_ id: UUID) async throws {
+        FuelLevelStore.shared.set(nil, for: id)
         if let refuel = allRefuels.first(where: { $0.id == id }) {
             recordMileageChainBreak(for: refuel)
         }
         try deleteLocalRefuel(id: id)
         try refreshLocal(accountId: userId)
         await pushOrEnqueue(.deleteRefuel(id))
+    }
+
+    /// Exact repeats of a fill (same vehicle, day, odometer, amount and litres), e.g. from
+    /// importing the same history twice. The earliest-created copy is kept.
+    func duplicateRefuels() -> [Refuel] {
+        var seen = Set<String>()
+        return allRefuels
+            .sorted { $0.createdAt < $1.createdAt }
+            .filter { r in
+                let key = "\(r.vehicleId)|\(r.refuelDate)|\(r.odoKm ?? -1)|\(r.amountInr)|\(r.litres)"
+                return !seen.insert(key).inserted
+            }
+    }
+
+    /// Deletes exact duplicates everywhere (this phone and your account). Mileage stretches
+    /// aren't broken, since the kept copy is identical.
+    @discardableResult
+    func removeDuplicateRefuels() async throws -> Int {
+        let dupes = duplicateRefuels()
+        for refuel in dupes {
+            FuelLevelStore.shared.set(nil, for: refuel.id)
+            try deleteLocalRefuel(id: refuel.id)
+        }
+        try refreshLocal(accountId: userId)
+        for refuel in dupes { await pushOrEnqueue(.deleteRefuel(refuel.id)) }
+        recomputeMileageAndReserveState()
+        return dupes.count
     }
 
     func addMaintenance(
@@ -822,6 +852,7 @@ final class OdoLogStore {
     func deleteVehicle(_ id: UUID) async throws {
         guard let modelContext else { throw OdoLogError.notFound }
         try deleteLocalVehicle(id: id, context: modelContext)
+        FuelLevelStore.shared.removeChecks(for: id)
         try refreshLocal(accountId: userId)
         await pushOrEnqueue(.deleteVehicle(id))
     }
@@ -1044,6 +1075,8 @@ final class OdoLogStore {
             return MileageCalculator.Result(kmpl: nil, validSegments: [], droppedSegments: [])
         }
         let edited = Set(UserDefaults.standard.stringArray(forKey: Self.mileageEditedRefuelsKey) ?? [])
+        let levelStore = FuelLevelStore.shared
+        let levelError = levelStore.readingError(for: vehicle)
         let fills = refuels(for: vehicleId).map {
             MileageCalculator.Fill(
                 id: $0.id,
@@ -1054,7 +1087,9 @@ final class OdoLogStore {
                 amount: $0.amountInr,
                 rate: $0.ratePerLitre,
                 isFull: $0.fullTank,
-                wasEdited: edited.contains($0.id.uuidString)
+                wasEdited: edited.contains($0.id.uuidString),
+                levelAfter: levelStore.level(for: $0.id),
+                levelError: levelError
             )
         }
         let points = reserveEvents(for: vehicleId)
@@ -1084,7 +1119,12 @@ final class OdoLogStore {
             claimedKmpl: vehicle.resolvedClaimedKmpl,
             fills: fills,
             reservePoints: points,
-            chainBreaks: breaks
+            chainBreaks: breaks,
+            tankCapacity: DashboardPreferences.shared.tankCapacityLitres(for: vehicle),
+            levelChecks: levelStore.checks(for: vehicleId).map {
+                MileageCalculator.LevelCheck(id: $0.id, date: Format.ymd($0.takenAt), createdAt: $0.takenAt,
+                                             odoKm: $0.odoKm, level: $0.level, levelError: levelError)
+            }
         ))
         }
     }
@@ -1201,6 +1241,26 @@ final class OdoLogStore {
         }
         let lastFill = withOdo.last
         guard let last = lastFill, let lastOdo = last.odoKm else { return nil }
+
+        // A gauge reading since the last fill (or right after it) beats guessing from litres bought.
+        if let reading = latestGaugeReading(for: vehicle, since: last),
+           let capacity = DashboardPreferences.shared.tankCapacityLitres(for: vehicle)
+               ?? estimatedTankLitres(from: withOdo), capacity > 0 {
+            let latest = max(self.lastOdo(for: vehicle.id) ?? reading.odoKm, reading.odoKm)
+            let litresLeft = max(0, reading.level * capacity - (latest - reading.odoKm) / used)
+            let kmLeft = litresLeft * used
+            let reserveKm = capacity * used * 0.1
+            return RangeEstimate(
+                fullRangeKm: capacity * used,
+                nextOdo: floor((latest + max(0, kmLeft - reserveKm)) / 10) * 10,
+                kmLeft: kmLeft,
+                litresLeft: litresLeft,
+                kmPerL: used,
+                estimated: kmPerL == nil,
+                checkedAt: reading.takenAt
+            )
+        }
+
         let tankKm = last.litres * used
         let latest = self.lastOdo(for: vehicle.id) ?? lastOdo
         let driven = max(0, latest - lastOdo)
@@ -1215,6 +1275,35 @@ final class OdoLogStore {
             kmPerL: used,
             estimated: kmPerL == nil
         )
+    }
+
+    /// Rough tank size when none is set: a little more than the biggest recent fill, since
+    /// people rarely fill from bone dry. Only used to place a gauge reading on the fuel bar.
+    private func estimatedTankLitres(from fills: [Refuel]) -> Double? {
+        guard let biggest = fills.suffix(20).map(\.litres).max(), biggest > 0 else { return nil }
+        return (biggest * 1.15).rounded()
+    }
+
+    /// The newest gauge reading that still applies: a "Check fuel now" taken after the last
+    /// fill, or the level logged with that fill.
+    func latestGaugeReading(for vehicle: Vehicle, since last: Refuel) -> FuelCheck? {
+        let levels = FuelLevelStore.shared
+        let fillOdo = last.odoKm ?? 0
+        let check = levels.checks(for: vehicle.id).last { c in
+            let day = Format.ymd(c.takenAt)
+            let after = day > last.refuelDate || (day == last.refuelDate && c.takenAt > last.createdAt)
+            return after && c.odoKm >= fillOdo
+        }
+        if let check { return check }
+        guard let level = levels.level(for: last.id) else { return nil }
+        return FuelCheck(id: last.id, vehicleId: vehicle.id, odoKm: fillOdo, level: level, takenAt: last.createdAt)
+    }
+
+    /// Records a between-fill gauge reading. It corrects the fuel bar from now on and, over
+    /// time, sharpens the gauge-based km/L figure.
+    func addFuelCheck(vehicleId: UUID, odoKm: Double, level: Double) {
+        FuelLevelStore.shared.addCheck(FuelCheck(vehicleId: vehicleId, odoKm: odoKm, level: level))
+        recomputeMileageAndReserveState()
     }
 
     /// How far the fixed reserve tank will take you, and when to refuel before empty.
@@ -1291,7 +1380,12 @@ final class OdoLogStore {
     }
 
     func backupData() -> Data {
-        let backup = OdoLogBackup(vehicles: vehicles, refuels: allRefuels, maintenance: allMaintenance, trips: allTrips)
+        let levels = FuelLevelStore.shared.levels
+        let backup = OdoLogBackup(
+            vehicles: vehicles, refuels: allRefuels, maintenance: allMaintenance, trips: allTrips,
+            fuelLevels: levels.isEmpty ? nil : Dictionary(uniqueKeysWithValues: levels.map { ($0.key.uuidString, $0.value) }),
+            fuelChecks: FuelLevelStore.shared.checks.isEmpty ? nil : FuelLevelStore.shared.checks
+        )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
@@ -1434,7 +1528,7 @@ final class OdoLogStore {
         }
         for refuel in backup.refuels {
             guard let vehicleId = vehicleIds[refuel.vehicleId] else { continue }
-            try await insertImportedRefuel(
+            let newRefuelID = try await insertImportedRefuel(
                 vehicleId: vehicleId,
                 date: ymdDate(refuel.refuelDate) ?? .now,
                 amount: refuel.amountInr,
@@ -1447,6 +1541,14 @@ final class OdoLogStore {
                 fuelBrand: refuel.fuelBrand.flatMap(FuelBrand.init(rawValue:)),
                 tankState: refuel.tankState
             )
+            if let level = backup.fuelLevels?[refuel.id.uuidString] {
+                FuelLevelStore.shared.set(level, for: newRefuelID)
+            }
+        }
+        if let checks = backup.fuelChecks {
+            FuelLevelStore.shared.mergeChecks(checks.compactMap { c in
+                vehicleIds[c.vehicleId].map { FuelCheck(id: c.id, vehicleId: $0, odoKm: c.odoKm, level: c.level, takenAt: c.takenAt) }
+            })
         }
         for log in backup.maintenance {
             guard let vehicleId = vehicleIds[log.vehicleId] else { continue }
@@ -1472,7 +1574,7 @@ final class OdoLogStore {
         fuelSubtype: FuelSubtype?,
         fuelBrand: FuelBrand?,
         tankState: TankState?
-    ) async throws {
+    ) async throws -> UUID {
         guard let odoKm, odoKm > 0 else { throw OdoLogError.odoRequired }
         let ymd = Format.ymd(date)
         let trimmedNotes = notes.flatMap { $0.isEmpty ? nil : $0 }
@@ -1492,6 +1594,7 @@ final class OdoLogStore {
         try upsertLocalRefuel(refuel)
         try refreshLocal(accountId: userId)
         await pushOrEnqueue(.upsertRefuel(refuel))
+        return refuel.id
     }
 
     private func looksLikeCSV(_ data: Data) -> Bool {

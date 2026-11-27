@@ -8,6 +8,7 @@ struct AdvancedSettingsView: View {
     @State private var confirmText = ""
     @State private var isResetting = false
     @State private var resultMessage: String?
+    @State private var confirmDuplicates = false
 
     var body: some View {
         Form {
@@ -18,6 +19,34 @@ struct AdvancedSettingsView: View {
                 LabeledContent("Fills", value: "\(store.allRefuels.count)")
                 LabeledContent("Maintenance", value: "\(store.allMaintenance.count)")
                 LabeledContent("Trips", value: "\(store.allTrips.count)")
+            }
+
+            Section {
+                let count = store.duplicateRefuels().count
+                LabeledContent("Duplicate fills", value: count == 0 ? "None" : "\(count)")
+                if count > 0 {
+                    Button("Remove \(count) duplicate\(count == 1 ? "" : "s")", role: .destructive) {
+                        confirmDuplicates = true
+                    }
+                }
+            } header: {
+                Text("Clean up")
+            } footer: {
+                Text("Finds fills logged twice with the same vehicle, date, odometer, amount and litres (for example from importing a backup twice) and keeps one copy.")
+            }
+            .confirmationDialog("Remove duplicate fills?", isPresented: $confirmDuplicates, titleVisibility: .visible) {
+                Button("Remove duplicates", role: .destructive) {
+                    Task {
+                        do {
+                            let removed = try await store.removeDuplicateRefuels()
+                            resultMessage = "Removed \(removed) duplicate fill\(removed == 1 ? "" : "s")."
+                        } catch {
+                            resultMessage = error.localizedDescription
+                        }
+                    }
+                }
+            } message: {
+                Text("One copy of each is kept. This also removes them from your account on every device.")
             }
 
             Section("Reminders") {

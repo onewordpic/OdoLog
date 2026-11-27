@@ -45,6 +45,7 @@ struct LogFuelSheet: View {
     @State private var pendingSanityIssues: [OdoSanity.Issue] = []
     @State private var pendingEntryCheckReason: String?
     @State private var editPreviousFill: Refuel?
+    @State private var tankLevel: Double?
 
     private enum Field { case amount, rate, litres }
 
@@ -103,6 +104,12 @@ struct LogFuelSheet: View {
                 labeledField("Rate", suffix: "₹/L", text: rateBinding, accessibility: "Rate per litre")
                 labeledField("Litres", suffix: "L", text: litresBinding, accessibility: "Litres")
                 labeledField("Odometer", suffix: "km", text: $odoText, accessibility: "Odometer in kilometres", required: true)
+                if existing == nil {
+                    DashPhotoButton(vehicle: selectedVehicle) { reading in
+                        if let odo = reading.odometer { odoText = String(format: "%.0f", odo) }
+                        if let level = reading.fuelLevel { tankLevel = level }
+                    }
+                }
                 if existing == nil, OBDSession.shared.status.isConnected, OBDSession.shared.vehicleId == vehicle.id,
                    let reading = OBDSession.shared.currentOdometer {
                     Button {
@@ -164,6 +171,16 @@ struct LogFuelSheet: View {
                     }
                     .accessibilityHint("Fills the rate field with today’s published city price")
                 }
+            }
+
+            Section {
+                FuelLevelPicker(vehicle: selectedVehicle, level: $tankLevel)
+            } header: {
+                Text("Tank after filling (optional)")
+            } footer: {
+                Text(selectedVehicle.icon == .car
+                     ? "Read the needle after you fill. Skip it any time; with it, km/L gets more accurate."
+                     : "Count the bars after you fill. Skip it any time; with it, km/L gets more accurate.")
             }
 
             Section("Fuel") {
@@ -234,6 +251,8 @@ struct LogFuelSheet: View {
             LogFuelPerformance.sheetDidAppear()
         }
         .onChange(of: selectedVehicleId) { _, _ in
+            // A reading belongs to one vehicle's gauge; don't carry it across.
+            tankLevel = nil
             tankState = LogFuelTankDefaults.stateAfterVehicleChange(
                 current: tankState,
                 wasManuallyChanged: tankStateWasManuallyChanged,
@@ -375,6 +394,7 @@ struct LogFuelSheet: View {
             fill(rate: existing.ratePerLitre)
             fill(litres: existing.litres)
             if let odo = existing.odoKm { odoText = String(format: "%.0f", odo) }
+            tankLevel = FuelLevelStore.shared.level(for: existing.id)
             notes = existing.notes ?? ""
             fullTank = existing.fullTank
             brand = existing.fuelBrand.flatMap(FuelBrand.init(rawValue:)) ?? .iocl
@@ -507,6 +527,7 @@ struct LogFuelSheet: View {
             return
         }
         do {
+            var newID: UUID?
             if let existing {
                 try await store.updateRefuel(
                     existing.id,
@@ -523,7 +544,7 @@ struct LogFuelSheet: View {
                     tankState: selectedVehicle.icon.supportsReserveTap && selectedVehicle.hasReserve ? tankState : nil
                 )
             } else {
-                try await store.addRefuel(
+                newID = try await store.addRefuel(
                     vehicleId: selectedVehicle.id,
                     date: date,
                     amount: amount,
@@ -537,6 +558,12 @@ struct LogFuelSheet: View {
                     tankState: selectedVehicle.icon.supportsReserveTap && selectedVehicle.hasReserve ? tankState : nil
                 )
             }
+            if let existing {
+                FuelLevelStore.shared.set(tankLevel, for: existing.id)
+            } else if let newID {
+                FuelLevelStore.shared.set(tankLevel, for: newID)
+            }
+            store.recomputeMileageAndReserveState()
             if usesReserveTap && amount >= OdoLogStore.reserveAutoClearAmountInr {
                 await ReminderService.reschedule(using: store, enabled: settings.remindersEnabled)
             }

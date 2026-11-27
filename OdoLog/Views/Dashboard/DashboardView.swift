@@ -15,6 +15,7 @@ struct DashboardView: View {
     @State private var reserveOdoText = ""
     @State private var reserveOdoError: String?
     @State private var isRefreshing = false
+    @State private var checkFuelVehicle: Vehicle?
 
     var body: some View {
         LogFuelPerformance.measure("DashboardBody") {
@@ -30,7 +31,8 @@ struct DashboardView: View {
                         rules: care.rules,
                         documents: care.documents,
                         maintenance: store.allMaintenance,
-                        odometer: { store.careOdometer(for: $0) }
+                        odometer: { store.careOdometer(for: $0) },
+                        kmPerDay: { store.dailyKm(for: $0) }
                     ))
                 } else {
                     TwoToneTitle(muted: Format.greeting(name: store.displayName), bold: "Add your first vehicle")
@@ -439,12 +441,23 @@ struct DashboardView: View {
         let fuelFraction: Double? = obdFuel.map { $0 / 100 } ?? range.map { $0.fullRangeKm > 0 ? $0.kmLeft / $0.fullRangeKm : 0 }
         let onReserve = store.reserveOdo(for: vehicle.id) != nil
         return HStack(alignment: .top, spacing: 12) {
+            Button {
+                if vehicle.fuelType.isFuelable, range != nil { checkFuelVehicle = vehicle }
+            } label: {
             DashCard(padding: 16) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(vehicle.fuelType == .electric ? "Charge" : "Fuel").font(.title3.weight(.semibold))
                     Text(onReserve ? "On reserve" : obdFuel != nil ? "Live from OBD" : range.map { "~\(Format.km($0.kmLeft)) left" } ?? "Log a fill to estimate")
                         .font(.caption)
                         .foregroundStyle(onReserve ? OdoPalette.amber : .secondary)
+                    if vehicle.fuelType.isFuelable, obdFuel == nil, !onReserve, range != nil {
+                        Label(range?.checkedAt.map { "Gauge read \($0.formatted(.relative(presentation: .named)))" } ?? "Tap to match your gauge",
+                              systemImage: "gauge.with.needle")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
                     HStack(alignment: .bottom, spacing: 12) {
                         FuelLevelBar(fraction: fuelFraction, tint: onReserve ? OdoPalette.amber : settings.accentColor)
                             .frame(width: 54, height: 108)
@@ -463,6 +476,10 @@ struct DashboardView: View {
                     }
                 }
             }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens Check fuel to correct the estimate from your gauge")
+            .sheet(item: $checkFuelVehicle) { v in NavigationStack { FuelCheckSheet(vehicle: v) } }
             VStack(spacing: 12) {
                 DashCard(padding: 16) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -489,7 +506,9 @@ struct DashboardView: View {
         if obd.status.isConnected, obd.vehicleId == vehicle.id, let reading = obd.currentOdometer {
             return reading.value
         }
-        return store.lastOdo(for: vehicle.id)
+        // A between-fill fuel check can be newer than the last fill.
+        let checked = FuelLevelStore.shared.checks(for: vehicle.id).last?.odoKm
+        return [store.lastOdo(for: vehicle.id), checked].compactMap { $0 }.max()
     }
 
     private func metric(_ value: String, _ unit: String) -> some View {

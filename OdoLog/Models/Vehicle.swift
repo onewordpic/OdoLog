@@ -589,6 +589,9 @@ struct RangeEstimate: Sendable {
     var litresLeft: Double
     var kmPerL: Double
     var estimated: Bool
+    /// When the gauge was last read, if the estimate starts from a reading instead of
+    /// the litres bought.
+    var checkedAt: Date? = nil
 }
 
 enum ReserveRangeStatus: Sendable {

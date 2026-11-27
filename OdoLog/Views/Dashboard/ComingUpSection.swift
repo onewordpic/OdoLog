@@ -15,11 +15,13 @@ struct UpcomingItem: Identifiable, Equatable {
     let daysLeft: Int?
     let kmLeft: Double?
     let urgency: Urgency
+    /// How far this vehicle usually goes in a day, when known.
+    var kmPerDay: Double? = nil
 
-    /// Comparable "days away", treating ~40 km as a day of driving.
+    /// Comparable "days away", using the vehicle's own km per day (or ~40 km if unknown).
     var sortKey: Double {
         let byDays = daysLeft.map(Double.init) ?? .infinity
-        let byKm = kmLeft.map { $0 / 40 } ?? .infinity
+        let byKm = kmLeft.map { $0 / (kmPerDay ?? 40) } ?? .infinity
         return min(byDays, byKm)
     }
 
@@ -29,6 +31,10 @@ struct UpcomingItem: Identifiable, Equatable {
         if let k = kmLeft {
             let km = abs(k).formatted(.number.precision(.fractionLength(0)))
             parts.append(k < 0 ? "\(km) km over" : "\(km) km left")
+            if daysLeft == nil, k > 0, let perDay = kmPerDay, perDay > 0 {
+                let d = Int((k / perDay).rounded())
+                parts.append(d < 1 ? "~today" : "~\(d)d")
+            }
         }
         return parts.joined(separator: " · ")
     }
@@ -41,6 +47,7 @@ struct UpcomingItem: Identifiable, Equatable {
         documents: [VehicleDocument],
         maintenance: [MaintenanceLog],
         odometer: (UUID) -> Double?,
+        kmPerDay: (UUID) -> Double? = { _ in nil },
         now: Date = .now,
         calendar: Calendar = .current
     ) -> [UpcomingItem] {
@@ -52,6 +59,7 @@ struct UpcomingItem: Identifiable, Equatable {
 
         for vehicle in vehicles {
             let odo = odometer(vehicle.id)
+            let perDay = kmPerDay(vehicle.id)
 
             for doc in documents where doc.vehicleID == vehicle.id {
                 let d = days(to: doc.expiryDate)
@@ -78,7 +86,8 @@ struct UpcomingItem: Identifiable, Equatable {
                 items.append(UpcomingItem(
                     id: "rule-\(rule.id)", vehicleName: vehicle.displayName, title: rule.name,
                     symbol: "wrench.and.screwdriver.fill", daysLeft: d, kmLeft: k,
-                    urgency: status == .overdue ? .overdue : status == .dueSoon ? .soon : .later
+                    urgency: status == .overdue ? .overdue : status == .dueSoon ? .soon : .later,
+                    kmPerDay: perDay
                 ))
             }
 
@@ -102,7 +111,8 @@ struct UpcomingItem: Identifiable, Equatable {
                 items.append(UpcomingItem(
                     id: "log-\(log.id)", vehicleName: vehicle.displayName, title: log.serviceType,
                     symbol: "wrench.and.screwdriver.fill", daysLeft: d, kmLeft: k,
-                    urgency: overdue ? .overdue : soon ? .soon : .later
+                    urgency: overdue ? .overdue : soon ? .soon : .later,
+                    kmPerDay: perDay
                 ))
             }
         }

@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		17A68CA1304BEA44002C7801 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 17A68CA3304BEA44002C7803 /* Supabase */; };
+		17B1D0052F00AA0100C0FFEE /* OdoLogWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 17B1D0012F00AA0100C0FFEE /* OdoLogWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -18,13 +19,35 @@
 			remoteGlobalIDString = 17A68C88304BEA43002C7800;
 			remoteInfo = OdoLog;
 		};
+		17B1D0072F00AA0100C0FFEE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 17A68C81304BEA43002C7800 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 17B1D00B2F00AA0100C0FFEE;
+			remoteInfo = OdoLogWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		17B1D0062F00AA0100C0FFEE /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				17B1D0052F00AA0100C0FFEE /* OdoLogWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		1790B80330710A7700C75A6F /* OdoLogTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OdoLogTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1790B80E30710C0400C75A6F /* OdoLogStoreTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OdoLogStoreTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		17A68C89304BEA43002C7800 /* OdoLog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OdoLog.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		17A68CA4304BEA44002C7804 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
+		17B1D0012F00AA0100C0FFEE /* OdoLogWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OdoLogWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -34,6 +57,13 @@
 				Info.plist,
 			);
 			target = 17A68C88304BEA43002C7800 /* OdoLog */;
+		};
+		17B1D0032F00AA0100C0FFEE /* Exceptions for "OdoLogWidgets" folder in "OdoLogWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 17B1D00B2F00AA0100C0FFEE /* OdoLogWidgets */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -54,6 +84,19 @@
 				17A68CA5304BEA44002C7805 /* Exceptions for "OdoLog" folder in "OdoLog" target */,
 			);
 			path = OdoLog;
+			sourceTree = "<group>";
+		};
+		17B1D0022F00AA0100C0FFEE /* OdoLogWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				17B1D0032F00AA0100C0FFEE /* Exceptions for "OdoLogWidgets" folder in "OdoLogWidgets" target */,
+			);
+			path = OdoLogWidgets;
+			sourceTree = "<group>";
+		};
+		17B1D0042F00AA0100C0FFEE /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -81,6 +124,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		17B1D00A2F00AA0100C0FFEE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -88,6 +138,8 @@
 			isa = PBXGroup;
 			children = (
 				17A68C8B304BEA43002C7800 /* OdoLog */,
+				17B1D0042F00AA0100C0FFEE /* Shared */,
+				17B1D0022F00AA0100C0FFEE /* OdoLogWidgets */,
 				17A68CA4304BEA44002C7804 /* Secrets.xcconfig */,
 				1790B80430710A7700C75A6F /* OdoLogTests */,
 				1790B80F30710C0400C75A6F /* OdoLogStoreTests */,
@@ -101,6 +153,7 @@
 				17A68C89304BEA43002C7800 /* OdoLog.app */,
 				1790B80330710A7700C75A6F /* OdoLogTests.xctest */,
 				1790B80E30710C0400C75A6F /* OdoLogStoreTests.xctest */,
+				17B1D0012F00AA0100C0FFEE /* OdoLogWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -160,13 +213,16 @@
 				17A68C85304BEA43002C7800 /* Sources */,
 				17A68C86304BEA43002C7800 /* Frameworks */,
 				17A68C87304BEA43002C7800 /* Resources */,
+				17B1D0062F00AA0100C0FFEE /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				17B1D0082F00AA0100C0FFEE /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				17A68C8B304BEA43002C7800 /* OdoLog */,
+				17B1D0042F00AA0100C0FFEE /* Shared */,
 			);
 			name = OdoLog;
 			packageProductDependencies = (
@@ -175,6 +231,29 @@
 			productName = OdoLog;
 			productReference = 17A68C89304BEA43002C7800 /* OdoLog.app */;
 			productType = "com.apple.product-type.application";
+		};
+		17B1D00B2F00AA0100C0FFEE /* OdoLogWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 17B1D00D2F00AA0100C0FFEE /* Build configuration list for PBXNativeTarget "OdoLogWidgets" */;
+			buildPhases = (
+				17B1D0092F00AA0100C0FFEE /* Sources */,
+				17B1D00A2F00AA0100C0FFEE /* Frameworks */,
+				17B1D00C2F00AA0100C0FFEE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				17B1D0022F00AA0100C0FFEE /* OdoLogWidgets */,
+				17B1D0042F00AA0100C0FFEE /* Shared */,
+			);
+			name = OdoLogWidgets;
+			packageProductDependencies = (
+			);
+			productName = OdoLogWidgets;
+			productReference = 17B1D0012F00AA0100C0FFEE /* OdoLogWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -195,6 +274,9 @@
 					};
 					17A68C88304BEA43002C7800 = {
 						CreatedOnToolsVersion = 26.6;
+					};
+					17B1D00B2F00AA0100C0FFEE = {
+						CreatedOnToolsVersion = 27.0;
 					};
 				};
 			};
@@ -218,6 +300,7 @@
 				17A68C88304BEA43002C7800 /* OdoLog */,
 				1790B80230710A7700C75A6F /* OdoLogTests */,
 				1790B80D30710C0400C75A6F /* OdoLogStoreTests */,
+				17B1D00B2F00AA0100C0FFEE /* OdoLogWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -238,6 +321,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		17A68C87304BEA43002C7800 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		17B1D00C2F00AA0100C0FFEE /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -268,6 +358,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		17B1D0092F00AA0100C0FFEE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -275,6 +372,11 @@
 			isa = PBXTargetDependency;
 			target = 17A68C88304BEA43002C7800 /* OdoLog */;
 			targetProxy = 1790B81230710C0400C75A6F /* PBXContainerItemProxy */;
+		};
+		17B1D0082F00AA0100C0FFEE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 17B1D00B2F00AA0100C0FFEE /* OdoLogWidgets */;
+			targetProxy = 17B1D0072F00AA0100C0FFEE /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -284,11 +386,11 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = safwan.OdoLogTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
@@ -309,11 +411,11 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = safwan.OdoLogTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
@@ -334,11 +436,11 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = safwan.odolog.OdoLogStoreTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
@@ -359,11 +461,11 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = safwan.odolog.OdoLogStoreTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
@@ -510,7 +612,7 @@
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = YES;
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -529,7 +631,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = safwan.odolog;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -553,7 +655,7 @@
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = YES;
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -572,10 +674,72 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = safwan.odolog;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		17B1D00E2F00AA0100C0FFEE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OdoLogWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = OdoLog;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.3;
+				PRODUCT_BUNDLE_IDENTIFIER = safwan.odolog.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		17B1D00F2F00AA0100C0FFEE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OdoLogWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = OdoLog;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.3;
+				PRODUCT_BUNDLE_IDENTIFIER = safwan.odolog.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -621,6 +785,15 @@
 			buildConfigurations = (
 				17A68C95304BEA44002C7800 /* Debug */,
 				17A68C96304BEA44002C7800 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		17B1D00D2F00AA0100C0FFEE /* Build configuration list for PBXNativeTarget "OdoLogWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				17B1D00E2F00AA0100C0FFEE /* Debug */,
+				17B1D00F2F00AA0100C0FFEE /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

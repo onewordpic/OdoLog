@@ -78,3 +78,56 @@ struct MileageRollingTests {
         #expect(VehicleIdentity.isSame(a, b))
     }
 }
+
+@Suite
+struct MileageGaugeTests {
+    private let t0 = Date(timeIntervalSince1970: 1_790_000_000)
+
+    /// Car, 45 L tank, true 15 km/L. Fills of varying size, each gauge reading the true level.
+    private func fills(withLevels: Bool, every: Int = 1) -> [MileageCalculator.Fill] {
+        let capacity = 45.0, kmpl = 15.0
+        var level = 0.5, odo = 100_000.0
+        let adds = [10.0, 20.0, 7.0, 15.0, 5.0, 18.0, 9.0, 12.0, 6.0, 14.0]
+        var out: [MileageCalculator.Fill] = []
+        for (i, add) in adds.enumerated() {
+            let km = (level * capacity - 3) * kmpl * 0.6
+            odo += km
+            level -= km / kmpl / capacity
+            level = min(1, level + add / capacity)
+            let snapped = (level * 8).rounded() / 8
+            out.append(MileageCalculator.Fill(
+                date: String(format: "2026-03-%02d", i + 1), createdAt: t0.addingTimeInterval(Double(i) * 86_400),
+                odoKm: odo, litres: add, amount: add * 100, rate: 100, isFull: false,
+                levelAfter: withLevels && i % every == 0 ? snapped : nil, levelError: 1.0 / 16))
+        }
+        return out
+    }
+
+    @Test
+    func noLevelsGivesSameResultAsBefore() {
+        let plain = fills(withLevels: false)
+        let result = MileageCalculator.calculate(.init(mode: .fullFill, claimedKmpl: 15, fills: plain, tankCapacity: 45))
+        let withoutCapacity = MileageCalculator.calculate(.init(mode: .fullFill, claimedKmpl: 15, fills: plain))
+        #expect(result.kmpl == withoutCapacity.kmpl)
+        #expect(result.method != .gauge)
+    }
+
+    @Test
+    func levelsTightenTheEstimate() {
+        let result = MileageCalculator.calculate(.init(mode: .fullFill, claimedKmpl: 15, fills: fills(withLevels: true), tankCapacity: 45))
+        #expect(result.method == .gauge)
+        #expect(abs((result.kmpl ?? 0) - 15) < 1.5)
+        #expect((result.uncertainty ?? 1) <= MileageCalculator.rollingTargetUncertainty)
+    }
+
+    @Test
+    func someLevelsMissingIsFine() {
+        let result = MileageCalculator.calculate(.init(mode: .fullFill, claimedKmpl: 15, fills: fills(withLevels: true, every: 3), tankCapacity: 45))
+        #expect(result.kmpl != nil)
+    }
+
+    @Test
+    func gaugeNeedsTankSize() {
+        #expect(MileageCalculator.gaugeEstimate(.init(mode: .fullFill, claimedKmpl: 15, fills: fills(withLevels: true))) == nil)
+    }
+}

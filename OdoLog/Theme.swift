@@ -201,6 +201,12 @@ final class AppSettings {
         return scheme == .dark ? Color(red: 0.16, green: 0.15, blue: 0.14) : .white
     }
 
+    /// Row colour inside forms: near-black for AMOLED, warm grey for Dark, white for Light.
+    func formRowColor(for scheme: ColorScheme) -> Color {
+        if usesAmoled { return OdoPalette.cardDark }
+        return scheme == .dark ? Color(red: 0.16, green: 0.15, blue: 0.14) : .white
+    }
+
     func notePhotoChange() {
         photoStamp = Date().timeIntervalSince1970
     }
@@ -315,6 +321,51 @@ struct DashBackdrop: View {
 }
 
 typealias MaterialYouBackdrop = DashBackdrop
+
+/// Every Form in the app's own colours, so Light, Dark and AMOLED actually differ. (The
+/// system grouped background is the same black in Dark and AMOLED.) Set once at the root.
+struct OdoFormStyle: FormStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        OdoFormBody(content: configuration.content)
+    }
+}
+
+private struct OdoFormBody<Content: View>: View {
+    let content: Content
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Form {
+            content.listRowBackground(settings.formRowColor(for: scheme))
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .background { DashBackdrop() }
+    }
+}
+
+/// The same treatment for a List: themed background, and row colour on `rows`.
+struct OdoListBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .background { DashBackdrop() }
+    }
+}
+
+struct OdoRowBackground: ViewModifier {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        content.listRowBackground(settings.formRowColor(for: scheme))
+    }
+}
+
+extension View {
+    func odoListBackground() -> some View { modifier(OdoListBackground()) }
+    func odoRowBackground() -> some View { modifier(OdoRowBackground()) }
+}
 
 extension View {
     @ViewBuilder

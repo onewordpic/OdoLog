@@ -57,6 +57,23 @@ struct LogFuelAppIntent: AppIntent {
     }
 }
 
+/// "Log fuel for <vehicle>": opens straight to that vehicle's fuel log. Handy behind an
+/// NFC tag automation in Shortcuts (one per vehicle).
+struct LogFuelForVehicleIntent: AppIntent {
+    static var title: LocalizedStringResource = "Log fuel for vehicle"
+    static var description = IntentDescription("Open OdoLog's fuel log for a specific vehicle.")
+    static var openAppWhenRun: Bool = true
+
+    @Parameter(title: "Vehicle")
+    var vehicle: VehicleAppEntity
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        QuickActionsRouter.shared.requestLogFuel(vehicleID: vehicle.id)
+        return .result()
+    }
+}
+
 struct SetReserveIntent: AppIntent {
     static var title: LocalizedStringResource = "Set reserve"
     static var description = IntentDescription("Switch a vehicle to reserve at an odometer reading.")
@@ -137,6 +154,15 @@ struct OdoLogAppShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Log fuel",
             systemImageName: "fuelpump.fill"
+        )
+        AppShortcut(
+            intent: LogFuelForVehicleIntent(),
+            phrases: [
+                "Log fuel for \(\.$vehicle) in \(.applicationName)",
+                "Open \(\.$vehicle) fuel log in \(.applicationName)"
+            ],
+            shortTitle: "Log fuel for vehicle",
+            systemImageName: "fuelpump.circle"
         )
         AppShortcut(
             intent: SetReserveIntent(),

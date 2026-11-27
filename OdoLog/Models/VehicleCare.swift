@@ -56,13 +56,24 @@ struct ServiceRule: Identifiable, Codable, Equatable {
         return calendar.date(byAdding: .day, value: -max(14, Int(ceil(Double(days) * 0.1))), to: due)
     }
 
+    /// Odometer at which the service counts as due soon.
+    var soonOdo: Double? { dueOdo.map { $0 - max(500, (intervalKm ?? 0) * 0.1) } }
+
+    /// Day the odometer should reach `target`, driving `kmPerDay` from `odometer` today.
+    static func forecast(_ target: Double?, from odometer: Double?, kmPerDay: Double?,
+                         now: Date = .now, calendar: Calendar = .current) -> Date? {
+        guard let target, let odometer, let kmPerDay, kmPerDay > 0, odometer.isFinite else { return nil }
+        let days = (target - odometer) / kmPerDay
+        guard days.isFinite, days < 3650 else { return nil }
+        return calendar.date(byAdding: .day, value: max(0, Int(days.rounded(.down))), to: calendar.startOfDay(for: now))
+    }
+
     func status(odometer: Double?, now: Date = .now, calendar: Calendar = .current) -> ServiceStatus {
         let today = calendar.startOfDay(for: now)
         if let due = dueDate(calendar: calendar), today >= due { return .overdue }
         if let dueOdo, let odometer, odometer.isFinite, odometer >= dueOdo { return .overdue }
         if let soon = soonDate(calendar: calendar), today >= soon { return .dueSoon }
-        if let dueOdo, let odometer, odometer.isFinite,
-           dueOdo - odometer <= max(500, (intervalKm ?? 0) * 0.1) { return .dueSoon }
+        if let soonOdo, let odometer, odometer.isFinite, odometer >= soonOdo { return .dueSoon }
         if (intervalKm != nil && dueOdo == nil) || (intervalMonths != nil && dueDate(calendar: calendar) == nil) {
             return .needsBaseline
         }
@@ -126,13 +137,20 @@ struct CareAlert: Equatable {
 enum CareAlertPlan {
     static let prefix = "odolog.care."
 
+    /// `kmPerDay` (how far this vehicle usually goes in a day) lets km-based services be
+    /// scheduled ahead for the day you're expected to reach them, so the alert arrives even if
+    /// OdoLog isn't opened. Whichever comes first, date or distance, wins.
     static func service(_ rule: ServiceRule, vehicleName: String, odometer: Double?, now: Date,
-                        calendar: Calendar = .current) -> [CareAlert] {
+                        kmPerDay: Double? = nil, calendar: Calendar = .current) -> [CareAlert] {
         let status = rule.status(odometer: odometer, now: now, calendar: calendar)
+        func earliest(_ a: Date?, _ b: Date?) -> Date? { [a, b].compactMap { $0 }.min() }
+        let soonByKm = ServiceRule.forecast(rule.soonOdo, from: odometer, kmPerDay: kmPerDay, now: now, calendar: calendar)
+        let dueByKm = ServiceRule.forecast(rule.dueOdo, from: odometer, kmPerDay: kmPerDay, now: now, calendar: calendar)
         let dates: [(String, Date?)] = [
-            ("soon", status == .dueSoon ? now : rule.soonDate(calendar: calendar)),
-            ("overdue", status == .overdue ? now : rule.dueDate(calendar: calendar))
+            ("soon", status == .dueSoon ? now : earliest(rule.soonDate(calendar: calendar), soonByKm)),
+            ("overdue", status == .overdue ? now : earliest(rule.dueDate(calendar: calendar), dueByKm))
         ]
+        let at = rule.dueOdo.map { " at \(Format.km($0))" } ?? ""
         return dates.compactMap { stage, date in
             // Do not send a stale "soon" alert alongside an overdue alert.
             if stage == "soon" && status == .overdue { return nil }
@@ -140,7 +158,7 @@ enum CareAlertPlan {
             let fire = date <= now ? now : calendar.date(bySettingHour: 9, minute: 0, second: 0, of: date) ?? date
             return CareAlert(id: prefix + rule.cycleID + "." + stage,
                              title: stage == "soon" ? "Service due soon" : "Service overdue",
-                             body: "\(vehicleName): \(rule.name)", date: fire)
+                             body: "\(vehicleName): \(rule.name)\(at)", date: fire)
         }
     }
 

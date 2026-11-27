@@ -15,6 +15,9 @@ struct MileageCalculator {
         /// Estimate for partial fills: distance over a recent stretch divided by all fuel
         /// bought in it except the last fill (that fuel hasn't been used yet).
         case rolling
+        /// Like rolling, but both ends are fills with a gauge reading, so the tank level
+        /// at the ends is known instead of assumed.
+        case gauge
     }
 
     struct Moment: Comparable, Sendable {
@@ -35,6 +38,10 @@ struct MileageCalculator {
         let rate: Double
         let isFull: Bool
         let wasEdited: Bool
+        /// Tank fraction (0…1) read off the gauge right after this fill, if logged.
+        var levelAfter: Double? = nil
+        /// ± fraction of a tank that reading can be off by.
+        var levelError: Double = 1.0 / 16
 
         init(
             id: UUID = UUID(),
@@ -45,8 +52,12 @@ struct MileageCalculator {
             amount: Double = 0,
             rate: Double = 0,
             isFull: Bool,
-            wasEdited: Bool = false
+            wasEdited: Bool = false,
+            levelAfter: Double? = nil,
+            levelError: Double = 1.0 / 16
         ) {
+            self.levelAfter = levelAfter
+            self.levelError = levelError
             self.id = id
             moment = Moment(date: date, createdAt: createdAt)
             self.odoKm = odoKm
@@ -73,6 +84,24 @@ struct MileageCalculator {
             self.id = id
             moment = Moment(date: date, createdAt: createdAt)
             self.odoKm = odoKm
+        }
+    }
+
+    /// A gauge reading taken between fills ("Check fuel now"): no fuel added, just the
+    /// odometer and where the needle or bars sat.
+    struct LevelCheck: Identifiable, Sendable {
+        let id: UUID
+        let moment: Moment
+        let odoKm: Double
+        let level: Double
+        var levelError: Double = 1.0 / 16
+
+        init(id: UUID = UUID(), date: String, createdAt: Date, odoKm: Double, level: Double, levelError: Double = 1.0 / 16) {
+            self.id = id
+            moment = Moment(date: date, createdAt: createdAt)
+            self.odoKm = odoKm
+            self.level = level
+            self.levelError = levelError
         }
     }
 
@@ -146,6 +175,8 @@ struct MileageCalculator {
         let reservePoints: [ReservePoint]
         let chainBreaks: [ChainBreak]
         let intervalLimit: Int
+        var tankCapacity: Double? = nil
+        var levelChecks: [LevelCheck] = []
 
         init(
             mode: Mode,
@@ -153,8 +184,12 @@ struct MileageCalculator {
             fills: [Fill],
             reservePoints: [ReservePoint] = [],
             chainBreaks: [ChainBreak] = [],
-            intervalLimit: Int = 8
+            intervalLimit: Int = 8,
+            tankCapacity: Double? = nil,
+            levelChecks: [LevelCheck] = []
         ) {
+            self.tankCapacity = tankCapacity
+            self.levelChecks = levelChecks
             self.mode = mode
             self.claimedKmpl = claimedKmpl
             self.fills = fills
@@ -235,14 +270,62 @@ struct MileageCalculator {
         let input = Input(
             mode: input.mode, claimedKmpl: input.claimedKmpl,
             fills: removingDuplicates(input.fills), reservePoints: input.reservePoints,
-            chainBreaks: input.chainBreaks, intervalLimit: input.intervalLimit
+            chainBreaks: input.chainBreaks, intervalLimit: input.intervalLimit,
+            tankCapacity: input.tankCapacity, levelChecks: input.levelChecks
         )
         let exact = exactResult(input)
         if exact.kmpl != nil { return exact }
-        // Not enough full-tank or reserve stretches: fall back to the rolling estimate.
-        guard let rolling = rollingEstimate(input) else { return exact }
-        return Result(kmpl: rolling.kmpl, validSegments: exact.validSegments, droppedSegments: exact.droppedSegments,
-                      method: .rolling, uncertainty: rolling.uncertainty, basisKm: rolling.km)
+        // Not enough full-tank or reserve stretches: use the most certain estimate.
+        // Gauge readings only ever replace the plain estimate when they're more certain,
+        // so not logging a level never makes the figure worse.
+        let rolling = rollingEstimate(input)
+        let gauge = gaugeEstimate(input)
+        let pick: (kmpl: Double, uncertainty: Double, km: Double, method: Method)?
+        switch (rolling, gauge) {
+        case let (r?, g?): pick = g.uncertainty < r.uncertainty ? (g.kmpl, g.uncertainty, g.km, .gauge) : (r.kmpl, r.uncertainty, r.km, .rolling)
+        case let (r?, nil): pick = (r.kmpl, r.uncertainty, r.km, .rolling)
+        case let (nil, g?): pick = (g.kmpl, g.uncertainty, g.km, .gauge)
+        case (nil, nil): pick = nil
+        }
+        guard let pick else { return exact }
+        return Result(kmpl: pick.kmpl, validSegments: exact.validSegments, droppedSegments: exact.droppedSegments,
+                      method: pick.method, uncertainty: pick.uncertainty, basisKm: pick.km)
+    }
+
+    /// Between two gauge readings (taken after a fill or with "Check fuel now"), fuel used is
+    /// the fuel added after the first up to and including the second, plus the drop in
+    /// level × tank size. Every extra reading gives more stretches to choose from, so the
+    /// figure gets steadier the more you check.
+    static func gaugeEstimate(_ input: Input) -> (kmpl: Double, uncertainty: Double, km: Double)? {
+        guard let capacity = input.tankCapacity, capacity > 0 else { return nil }
+        struct Point { let moment: Moment; let odo: Double; let added: Double; let level: Double?; let error: Double }
+        var points = input.fills
+            .filter { ($0.odoKm ?? 0) > 0 && $0.resolvedLitres > 0 && $0.resolvedLitres.isFinite }
+            .map { Point(moment: $0.moment, odo: $0.odoKm ?? 0, added: $0.resolvedLitres, level: $0.levelAfter, error: $0.levelError) }
+        points += input.levelChecks
+            .filter { $0.odoKm > 0 && $0.level.isFinite }
+            .map { Point(moment: $0.moment, odo: $0.odoKm, added: 0, level: min(max($0.level, 0), 1), error: $0.levelError) }
+        points.sort { $0.moment == $1.moment ? $0.odo < $1.odo : $0.moment < $1.moment }
+        guard let endIndex = points.lastIndex(where: { $0.level != nil }), let endLevel = points[endIndex].level else { return nil }
+        let end = points[endIndex]
+        let minKm = input.mode == .reserve ? rollingMinimumKm.bike : rollingMinimumKm.car
+        var added = 0.0
+        var best: (kmpl: Double, uncertainty: Double, km: Double)?
+        for startIndex in stride(from: endIndex - 1, through: 0, by: -1) {
+            added += points[startIndex + 1].added
+            let start = points[startIndex]
+            guard let startLevel = start.level else { continue }
+            let km = end.odo - start.odo
+            let used = added + (startLevel - endLevel) * capacity
+            guard km > 0, used > 0 else { continue }
+            let kmpl = km / used
+            if let claimed = input.claimedKmpl, claimed > 0, kmpl < claimed * 0.4 || kmpl > claimed * 2 { continue }
+            let uncertainty = (start.error + end.error) * capacity / used
+            if best == nil || uncertainty < best!.uncertainty { best = (kmpl, uncertainty, km) }
+            if km >= minKm, uncertainty <= rollingTargetUncertainty { break }
+        }
+        guard let best, best.uncertainty <= rollingMaximumUncertainty, best.km >= 100 else { return nil }
+        return best
     }
 
     /// Distance over the most recent stretch ÷ fuel bought in it, excluding the last fill.

@@ -41,13 +41,36 @@ final class BLEManager: NSObject {
     @ObservationIgnored private var connectContinuation: CheckedContinuation<BLETransport, Error>?
     @ObservationIgnored private var pending: BLETransport?
     @ObservationIgnored private var wantsScan = false
+    /// Auto-connect: a standing connect request to the last adapter. iOS completes it
+    /// whenever the adapter powers up (usually with the ignition), even in the background.
+    @ObservationIgnored private var autoArmed = false
+    @ObservationIgnored var onAutoConnect: ((BLETransport) -> Void)?
+    private static let restoreID = "safwan.odolog.obd"
 
     private static let lastAdapterKey = "odolog.obd.lastAdapter"
     var lastAdapterId: UUID? { UserDefaults.standard.string(forKey: Self.lastAdapterKey).flatMap(UUID.init) }
 
     override init() {
         super.init()
-        central = CBCentralManager(delegate: self, queue: .main)
+        let restore = UserDefaults.standard.bool(forKey: AutoDrive.enabledKey)
+        central = CBCentralManager(delegate: self, queue: .main,
+                                   options: restore ? [CBCentralManagerOptionRestoreIdentifierKey: Self.restoreID] : nil)
+    }
+
+    func armAutoConnect() {
+        autoArmed = true
+        guard central.state == .poweredOn, connectContinuation == nil, let id = lastAdapterId,
+              let peripheral = peripherals[id] ?? central.retrievePeripherals(withIdentifiers: [id]).first else { return }
+        peripherals[id] = peripheral
+        guard peripheral.state == .disconnected else { return }
+        pending = BLETransport(peripheral: peripheral, manager: self)
+        central.connect(peripheral)
+    }
+
+    func disarmAutoConnect() {
+        autoArmed = false
+        guard connectContinuation == nil, let id = lastAdapterId, let p = peripherals[id], p.state == .connecting else { return }
+        central.cancelPeripheralConnection(p)
     }
 
     func startScan() {
@@ -99,8 +122,12 @@ final class BLEManager: NSObject {
     fileprivate func transportReady(_ t: BLETransport) {
         UserDefaults.standard.set(t.peripheral.identifier.uuidString, forKey: Self.lastAdapterKey)
         state = .ready
-        connectContinuation?.resume(returning: t)
-        connectContinuation = nil
+        if let c = connectContinuation {
+            connectContinuation = nil
+            c.resume(returning: t)
+        } else if autoArmed {
+            onAutoConnect?(t)
+        }
     }
 
     fileprivate func transportFailed(_ message: String) {
@@ -116,6 +143,7 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
         case .poweredOn:
             state = .idle
             if wantsScan { startScan() }
+            if autoArmed { armAutoConnect() }
         case .poweredOff: state = .poweredOff
         case .unauthorized: state = .unauthorized
         default: state = .idle
@@ -141,7 +169,25 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        if connectContinuation == nil, autoArmed {
+            armAutoConnect()
+            return
+        }
         transportFailed(error?.localizedDescription ?? "Couldn't connect.")
+    }
+
+    /// iOS relaunched OdoLog in the background for a Bluetooth event (auto-connect).
+    func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+        guard let peripheral = restored.first(where: { $0.identifier == lastAdapterId }) else { return }
+        peripherals[peripheral.identifier] = peripheral
+        autoArmed = true
+        let transport = BLETransport(peripheral: peripheral, manager: self)
+        pending = transport
+        if peripheral.state == .connected {
+            peripheral.delegate = transport
+            peripheral.discoverServices(nil)
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {

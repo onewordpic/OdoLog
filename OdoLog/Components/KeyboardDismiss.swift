@@ -58,5 +58,7 @@ extension View {
                 .fontWeight(.semibold)
             }
         }
+        // Sheets don't inherit the root's form style, and every sheet uses this modifier.
+        .formStyle(OdoFormStyle())
     }
 }

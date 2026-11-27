@@ -112,6 +112,15 @@ struct DrivingDashboardView: View {
         }
         .preferredColorScheme(.dark)
         .statusBarHidden()
+        .task {
+            // Dynamic Island / Lock Screen while the dashboard runs.
+            DriveLiveActivity.dashboardOpen = true
+            DriveLiveActivity.ensureStarted(vehicleName: vehicle.displayName)
+            while !Task.isCancelled {
+                pushLiveActivity()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
         .onAppear {
             location.synchronize(manual: latestManual)
             if scenePhase == .active { location.start(); motion.start() }
@@ -124,6 +133,8 @@ struct DrivingDashboardView: View {
             updateAwake()
         }
         .onDisappear {
+            DriveLiveActivity.dashboardOpen = false
+            if obd.drive == nil { DriveLiveActivity.end() }
             location.stop()
             motion.stop()
             DashboardScreenAwake.shared.setActive(false, owner: awakeOwner)
@@ -131,6 +142,16 @@ struct DrivingDashboardView: View {
         .sheet(isPresented: $showFuel) {
             NavigationStack { LogFuelSheet(vehicle: vehicle) }
         }
+    }
+
+    private func pushLiveActivity() {
+        let speed = obdLive ? obd.values[.speed] : (location.filter.isLost(at: .now) ? nil : location.filter.speedKmh)
+        DriveLiveActivity.update(
+            speedKmh: speed,
+            gear: obdLive ? obd.gear : nil,
+            distanceKm: obd.drive?.distanceKm ?? location.filter.trip.distanceKm,
+            recording: obd.drive != nil
+        )
     }
 
     private var isConnecting: Bool {
