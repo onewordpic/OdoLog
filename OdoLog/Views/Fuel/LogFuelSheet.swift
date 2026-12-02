@@ -211,7 +211,7 @@ struct LogFuelSheet: View {
                         Label(
                             store.reserveOdo(for: selectedVehicle.id) == nil ? "Set reserve" : "Clear reserve",
                             systemImage: store.reserveOdo(for: selectedVehicle.id) == nil
-                                ? "exclamationmark.fuelpump.fill"
+                                ? "fuelpump.exclamationmark.fill"
                                 : "fuelpump"
                         )
                     }

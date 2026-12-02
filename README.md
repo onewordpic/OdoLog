@@ -1,29 +1,16 @@
 # OdoLog 🚗⛽
 
-OdoLog is an iOS app built with Swift and SwiftUI that tracks the real fuel efficiency of your bikes and cars from manual fuel logs. **Current version: 1.2 — Brand-new look**
+OdoLog is an iOS app built with Swift and SwiftUI that tracks the real fuel efficiency of your bikes and cars from manual fuel logs. **Current version: 1.3.1 — Reserve & Home Assistant**
 
 [![Home Screen](home.PNG)](home.PNG) [![Analytics](analytics.PNG)](analytics.PNG) [![Change Log](changelog.PNG)](changelog.PNG)
 
-## ✨ What's new in 1.2 — Brand-new look
+## ✨ What's new in 1.3.1
 
-- **New design:** true black with a lime accent, bigger numbers and calmer cards throughout.
-- **New tab bar:** a floating pill with a round lime Log fuel button (long-press to pick a vehicle or set reserve).
-- **New Home:** your vehicle front and centre with a studio photo, cards for fuel left, km/L, odometer, cost per km and this month's spend, quick actions, and a **Coming up** list of insurance, PUC and service dates.
-- **Drive dashboard:** full-screen speed, trip and fuel estimate. With OBD: exact speed, RPM and your current gear (learned from your driving), plus a g-meter from the phone's motion sensors for an upright vent mount.
-- **OBD tab:** Bluetooth LE ELM327 adapters for live gauges, check-engine fault codes (read and clear), drive recording saved as trips, and the odometer filled in when logging fuel. Demo mode included.
-- **Service & documents:** service reminders by km or months, and expiry alerts for insurance, PUC and more.
-- **Forgot password:** reset from the sign-in screen; the link opens OdoLog to set a new password.
-- **Keyboard:** tap anywhere to dismiss; number pads get a Done button.
+- **Reserve button** on the Home fuel card for cars and bikes: tap it when the low-fuel light comes on or you hit reserve, and the fuel bar, Drive gauge and km left switch to a reserve countdown.
+- **Home Assistant:** send each vehicle's last fill and its cost, monthly spend, km/L and km to empty to your Home Assistant.
+- **Build it yourself:** OdoLog is no longer shipped as an `.ipa`; build your own with one script (below).
 
-## ✨ What's new in 1.1
-
-- **Reserve odometer prompt:** switching a bike to reserve now asks for the odometer reading at that moment.
-- **Auto return to main tank:** a refuel of ₹100 or more on a bike that is on reserve puts it back on the main tank.
-- **Accurate mileage:** km/L is calculated by a separate, tested calculator using the exact distance and litres between reserve points. Unusual entries are left out, and you can see why each one was skipped.
-- **Entry checks:** odometer typos and litres that don't match the amount are flagged. On Apple Intelligence devices this runs on-device, otherwise a simple rule-based check is used. It never changes the km/L figure.
-- **Reliable pull-to-refresh:** one pull syncs your fills, fuel prices and weather, with no false error alerts, and works quietly offline.
-- **Siri and Shortcuts:** log fuel, set reserve, and ask for your mileage by voice.
-- **Steady layout:** the home card no longer jumps when you toggle reserve.
+Full history in [CHANGELOG.md](CHANGELOG.md).
 
 ## ✨ Key Features
 
@@ -53,12 +40,44 @@ OdoLog is an iOS app built with Swift and SwiftUI that tracks the real fuel effi
 - **App Intents** for Siri and Shortcuts
 - **Xcode**
 
-## 📱 Installation (Sideloading)
+## 📱 Build your own IPA
 
-OdoLog is distributed as an independent iOS app, so you can sideload the `.ipa` with your preferred tool:
+Ready-made `.ipa` files are no longer published. You can build one on any Mac with Xcode and sideload it.
 
-1. **Download the latest `.ipa`** from the [GitHub Releases](https://github.com/onewordpic/OdoLog/releases) page.
-2. Choose your installation method:
-   - **AltStore / Sideloadly:** connect your iPhone to your Mac or PC, select the `.ipa` and sign it with your Apple ID.
-   - **TrollStore:** if your iOS version is compatible, install the `.ipa` directly without signing restrictions.
-3. If asked, trust the developer profile under **Settings > General > VPN & Device Management**, then open the app.
+1. **Install Xcode** from the Mac App Store and open it once to finish setup.
+2. **Get the code:**
+   ```bash
+   git clone https://github.com/onewordpic/OdoLog.git
+   cd OdoLog
+   ```
+3. **(Optional) Set up sign-in and sync.** Without this, OdoLog still works and keeps everything on your phone.
+   - Create a free project at [supabase.com](https://supabase.com).
+   - In Supabase ▸ SQL Editor, paste all of [`supabase/setup.sql`](supabase/setup.sql) and run it.
+   - Copy `Secrets.example.xcconfig` to `Secrets.xcconfig` and fill in your project URL and anon key (Supabase ▸ Project Settings ▸ API).
+4. **Build:**
+   ```bash
+   ./scripts/build-ipa.sh
+   ```
+   The unsigned `.ipa` lands in `build/` (for example `build/OdoLog-1.3.1-build6.ipa`). Pass a folder to put it elsewhere: `./scripts/build-ipa.sh ~/Desktop`.
+5. **Install it:**
+   - **Sideloadly / AltStore:** connect your iPhone, pick the `.ipa`, and sign it with your Apple ID.
+   - **TrollStore:** if your iOS version supports it, install the `.ipa` directly.
+6. If asked, trust the developer profile under **Settings ▸ General ▸ VPN & Device Management**, then open the app.
+
+With a free Apple ID, sideloaded apps expire after 7 days; refresh them in Sideloadly or AltStore.
+
+Prefer Xcode? Open `OdoLog.xcodeproj`, pick your own team under Signing & Capabilities for the OdoLog and OdoLogWidgets targets, change the bundle identifiers if Xcode asks, and run on your iPhone.
+
+## 🏠 Home Assistant
+
+OdoLog can push fuel stats to [Home Assistant](https://www.home-assistant.io) whenever they change.
+
+1. Copy [`homeassistant/odolog.yaml`](homeassistant/odolog.yaml) to `<config>/packages/odolog.yaml` and make sure `configuration.yaml` has:
+   ```yaml
+   homeassistant:
+     packages: !include_dir_named packages
+   ```
+2. Replace `CHANGE-ME-odolog-webhook-id` (it appears twice) with a long random id, for example from `openssl rand -hex 16`, then restart Home Assistant.
+3. In OdoLog open **Settings ▸ Advanced ▸ Home Assistant**, paste `https://<your-home-assistant>/api/webhook/<your-id>`, turn it on and tap **Send now**.
+
+You get `sensor.odolog_*` sensors for the last refuel cost, date, litres and price, fuel spend this month, distance to empty, fuel left, tank level, mileage and odometer, plus a notification below 60 km to empty. The sensors follow the vehicle Log fuel opens on; the YAML explains how to pin one vehicle. The webhook id works like a password, so keep it private.

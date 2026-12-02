@@ -191,6 +191,29 @@ nonisolated struct Vehicle: Identifiable, Hashable, Codable, Sendable {
         VehicleCatalog.reserveLitres(make: make, model: name)
             ?? reserveLitres.flatMap { $0 > 0 ? $0 : nil }
     }
+
+    /// Fuel left when a car's low-fuel light comes on, if the owner hasn't set it.
+    static let defaultWarningLightLitres = 6.0
+    /// Typical bike reserve when the owner hasn't set one.
+    static let defaultBikeReserveLitres = 1.5
+
+    /// Cars (low-fuel light) and bikes (reserve tap or low-fuel light). Only a bike with
+    /// "Has reserve tap" on changes how mileage is measured; otherwise this just drives the
+    /// km-left countdown.
+    var tracksReserve: Bool { icon == .car || icon == .bike }
+
+    /// Litres the reserve (or the low-fuel light) leaves you with.
+    var reserveCapacityLitres: Double? {
+        if let set = resolvedReserveLitres { return set }
+        switch icon {
+        case .car: return Self.defaultWarningLightLitres
+        case .bike: return Self.defaultBikeReserveLitres
+        case .scooter: return nil
+        }
+    }
+
+    /// "Fuel light" for cars, "Reserve" for bikes.
+    var reserveTerm: String { icon == .car ? "Fuel light" : "Reserve" }
 }
 
 struct VehicleInsert: Encodable, Sendable {

@@ -94,17 +94,25 @@ struct EditVehicleSheet: View {
                     TextField("Owner name", text: $ownerName)
                 }
             }
+            if icon == .car {
+                Section {
+                    TextField("Litres left (~\(Int(Vehicle.defaultWarningLightLitres)) L if blank)", text: $reserveText)
+                        .keyboardType(.decimalPad)
+                } header: {
+                    Text("Low-fuel light")
+                } footer: {
+                    Text("Roughly how much fuel is left when the orange fuel light comes on (your manual often says). Tap the fuel-pump button on the Home fuel card when it lights up and OdoLog counts down the km left.")
+                }
+            }
             if icon == .bike {
                 Section {
                     Toggle("Has reserve tap", isOn: $hasReserve)
-                    if hasReserve {
-                        TextField("Reserve litres (~1.5 L)", text: $reserveText)
-                            .keyboardType(.decimalPad)
-                    }
+                    TextField("Reserve litres (~1.5 L)", text: $reserveText)
+                        .keyboardType(.decimalPad)
                 } header: {
                     Text("Reserve tap")
                 } footer: {
-                    Text("Only some bikes have a reserve tap (often carbureted). Fuel-injected bikes usually don’t. Leave off if yours has none. Size varies by bike.")
+                    Text("Turn on “Has reserve tap” only if you flip a fuel tap (often carbureted bikes); it also measures mileage reserve to reserve. Either way, tap the fuel-pump button on the Home fuel card when you hit reserve or the low-fuel light comes on, and OdoLog counts down the km left on these litres.")
                 }
             }
             Section {
@@ -163,7 +171,7 @@ struct EditVehicleSheet: View {
                 isGuest: isGuest,
                 ownerName: ownerName.trimmingCharacters(in: .whitespacesAndNewlines),
                 hasReserve: wantsReserve,
-                reserveLitres: wantsReserve ? litres : nil,
+                reserveLitres: icon != .scooter ? litres.flatMap { $0 > 0 ? $0 : nil } : nil,
                 claimedMileageKmpl: Double(claimedText.replacingOccurrences(of: ",", with: ""))
             )
             dismiss()

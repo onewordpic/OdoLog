@@ -89,7 +89,7 @@ struct DashboardView: View {
                         switch estimate.status {
                         case .critical: return "Reserve nearly empty"
                         case .refuelSoon: return "Refuel soon"
-                        case .ok: return "On reserve"
+                        case .ok: return insight.vehicle.icon == .car ? "Fuel light on" : "On reserve"
                         }
                     }()
                     let message: String = {
@@ -115,7 +115,7 @@ struct DashboardView: View {
                         InsightBanner(
                             title: title,
                             message: message,
-                            systemImage: "exclamationmark.fuelpump.fill",
+                            systemImage: "fuelpump.exclamationmark.fill",
                             tint: settings.accentColor,
                             tone: .caution
                         )
@@ -289,8 +289,13 @@ struct DashboardView: View {
                         TextField("Odometer", text: $reserveOdoText)
                             .keyboardType(.decimalPad)
                     } footer: {
-                        if let last = store.lastOdo(for: vehicle.id) {
-                            Text("Last logged reading: \(Format.km(last))")
+                        VStack(alignment: .leading, spacing: 4) {
+                            if vehicle.icon == .car {
+                                Text("Odometer when the low-fuel light came on. OdoLog counts down the \(Format.litres(vehicle.reserveCapacityLitres ?? Vehicle.defaultWarningLightLitres)) left until your next fill.")
+                            }
+                            if let last = store.lastOdo(for: vehicle.id) {
+                                Text("Last logged reading: \(Format.km(last))")
+                            }
                         }
                     }
                     if let reserveOdoError {
@@ -298,7 +303,7 @@ struct DashboardView: View {
                             .foregroundStyle(.red)
                     }
                 }
-                .navigationTitle("Start reserve")
+                .navigationTitle(vehicle.icon == .car ? "Fuel light on" : "Start reserve")
                 .keyboardDoneButton()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -440,6 +445,11 @@ struct DashboardView: View {
         let obdFuel = OBDSession.shared.vehicleId == vehicle.id ? OBDSession.shared.values[.fuelLevel] : nil
         let fuelFraction: Double? = obdFuel.map { $0 / 100 } ?? range.map { $0.fullRangeKm > 0 ? $0.kmLeft / $0.fullRangeKm : 0 }
         let onReserve = store.reserveOdo(for: vehicle.id) != nil
+        let reserveKmLeft = onReserve ? store.reserveRange(for: vehicle)?.kmLeft : nil
+        let reserveStatus: String = {
+            let label = vehicle.icon == .car ? "Fuel light on" : "On reserve"
+            return reserveKmLeft.map { "\(label) · ~\(Format.km($0)) left" } ?? label
+        }()
         return HStack(alignment: .top, spacing: 12) {
             Button {
                 if vehicle.fuelType.isFuelable, range != nil { checkFuelVehicle = vehicle }
@@ -447,7 +457,7 @@ struct DashboardView: View {
             DashCard(padding: 16) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(vehicle.fuelType == .electric ? "Charge" : "Fuel").font(.title3.weight(.semibold))
-                    Text(onReserve ? "On reserve" : obdFuel != nil ? "Live from OBD" : range.map { "~\(Format.km($0.kmLeft)) left" } ?? "Log a fill to estimate")
+                    Text(onReserve ? reserveStatus : obdFuel != nil ? "Live from OBD" : range.map { "~\(Format.km($0.kmLeft)) left" } ?? "Log a fill to estimate")
                         .font(.caption)
                         .foregroundStyle(onReserve ? OdoPalette.amber : .secondary)
                     if vehicle.fuelType.isFuelable, obdFuel == nil, !onReserve, range != nil {
@@ -479,6 +489,12 @@ struct DashboardView: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Opens Check fuel to correct the estimate from your gauge")
+            .overlay(alignment: .topTrailing) {
+                if vehicle.fuelType.isFuelable, vehicle.tracksReserve {
+                    reserveButton(vehicle, on: onReserve)
+                        .padding(10)
+                }
+            }
             .sheet(item: $checkFuelVehicle) { v in NavigationStack { FuelCheckSheet(vehicle: v) } }
             VStack(spacing: 12) {
                 DashCard(padding: 16) {
@@ -508,7 +524,7 @@ struct DashboardView: View {
         }
         // A between-fill fuel check can be newer than the last fill.
         let checked = FuelLevelStore.shared.checks(for: vehicle.id).last?.odoKm
-        return [store.lastOdo(for: vehicle.id), checked].compactMap { $0 }.max()
+        return [store.lastOdo(for: vehicle.id), checked, store.reserveOdo(for: vehicle.id)].compactMap { $0 }.max()
     }
 
     private func metric(_ value: String, _ unit: String) -> some View {
@@ -544,7 +560,7 @@ struct DashboardView: View {
             action("road.lanes", "Trip") { tripVehicle = vehicle }
             if vehicle.icon.supportsReserveTap && vehicle.hasReserve {
                 let on = store.reserveOdo(for: vehicle.id) != nil
-                action(on ? "fuelpump" : "exclamationmark.fuelpump.fill", on ? "Main tank" : "Reserve", tint: on ? OdoPalette.amber : nil) {
+                action(on ? "fuelpump" : "fuelpump.exclamationmark.fill", on ? "Main tank" : "Reserve", tint: on ? OdoPalette.amber : nil) {
                     toggleReserve(for: vehicle)
                 }
             } else {
@@ -608,12 +624,35 @@ struct DashboardView: View {
         }
     }
 
+    /// Corner button on the Fuel card: tap when the reserve tap is flipped or the car's
+    /// low-fuel light comes on; tap again to clear it.
+    private func reserveButton(_ vehicle: Vehicle, on: Bool) -> some View {
+        Button {
+            toggleReserve(for: vehicle)
+        } label: {
+            Label("Reserve", systemImage: "fuelpump.exclamationmark.fill")
+                .font(.caption.weight(.semibold))
+                .labelStyle(.titleAndIcon)
+                .foregroundStyle(on ? Color.black : OdoPalette.amber)
+                .padding(.horizontal, 10)
+                .frame(height: 30)
+                .background(on ? AnyShapeStyle(OdoPalette.amber) : AnyShapeStyle(OdoPalette.amber.opacity(0.18)), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(on
+            ? (vehicle.icon == .car ? "Clear fuel light" : "Switch to main tank")
+            : (vehicle.icon == .car ? "Fuel light came on" : "Switch to reserve"))
+    }
+
     private func toggleReserve(for vehicle: Vehicle) {
         if store.reserveOdo(for: vehicle.id) != nil {
-            store.clearReserve(for: vehicle.id, at: store.lastOdo(for: vehicle.id), note: "Switched to main tank from Home")
+            store.clearReserve(
+                for: vehicle.id, at: store.lastOdo(for: vehicle.id),
+                note: vehicle.icon == .car ? "Fuel light cleared from Home" : "Switched to main tank from Home")
             rescheduleReminders()
         } else {
-            let last = store.lastOdo(for: vehicle.id)
+            let last = odometer(vehicle) ?? store.lastOdo(for: vehicle.id)
             reserveOdoText = last.map { String(format: "%.0f", $0) } ?? ""
             reserveOdoError = nil
             reserveVehicle = vehicle

@@ -16,6 +16,25 @@ private struct ChangelogGroup: Identifiable {
 struct ChangelogView: View {
     private let releases: [ChangelogRelease] = [
         ChangelogRelease(
+            date: "2 December 2026",
+            title: "1.3.1 — Reserve & Home Assistant",
+            groups: [
+                ChangelogGroup(title: "Reserve", items: [
+                    "Reserve button on the Home fuel card, for cars and bikes. Tap it when the orange low-fuel light comes on or the bike hits reserve, and OdoLog counts down the km left.",
+                    "On reserve the fuel bar and the Drive dashboard gauge drop to the last segment, and km left counts down from the reserve litres instead of the old estimate.",
+                    "Set how much fuel is left when the light comes on in Edit vehicle (about 6 L for cars and 1.5 L for bikes if you leave it blank). Logging your next fill clears it.",
+                    "Only bikes with “Has reserve tap” on measure mileage reserve to reserve; for everything else reserve just drives the countdown.",
+                ]),
+                ChangelogGroup(title: "Home Assistant", items: [
+                    "Settings ▸ Advanced ▸ Home Assistant sends each vehicle’s last fill and its cost, monthly spend, km/L and km to empty to your Home Assistant whenever they change. A ready-made package is in the homeassistant folder on GitHub.",
+                ]),
+                ChangelogGroup(title: "Fixes", items: [
+                    "Reserve icons in Garage, the Log fuel menu and the Home banner were blank.",
+                    "You can mark reserve at exactly your last odometer reading.",
+                ]),
+            ]
+        ),
+        ChangelogRelease(
             date: "27 November 2026",
             title: "1.3 — Smarter fuel",
             groups: [

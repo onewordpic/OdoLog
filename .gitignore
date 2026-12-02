@@ -6,3 +6,5 @@ DerivedData/
 
 build/
 *.ipa
+*.ipa.zip
+*.xcarchive/

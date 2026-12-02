@@ -72,12 +72,12 @@ struct GarageView: View {
                                     .labelStyle(.iconOnly)
                                     .frame(width: 44, height: 44)
 
-                                    if vehicle.icon.supportsReserveTap && vehicle.hasReserve {
+                                    if vehicle.tracksReserve {
                                         Button {
                                             toggleReserve(for: vehicle)
                                         } label: {
                                             Image(systemName: store.reserveOdo(for: vehicle.id) == nil
-                                                  ? "exclamationmark.fuelpump"
+                                                  ? "fuelpump.exclamationmark"
                                                   : "fuelpump.fill")
                                                 .font(.headline)
                                                 .foregroundStyle(settings.accentColor)
@@ -86,8 +86,8 @@ struct GarageView: View {
                                         }
                                         .buttonStyle(.plain)
                                         .accessibilityLabel(store.reserveOdo(for: vehicle.id) == nil
-                                                            ? "Switch to reserve"
-                                                            : "Switch to main tank")
+                                                            ? (vehicle.icon == .car ? "Fuel light came on" : "Switch to reserve")
+                                                            : (vehicle.icon == .car ? "Clear fuel light" : "Switch to main tank"))
                                     }
                                 }
                             }
@@ -172,7 +172,7 @@ struct GarageView: View {
         if let marked = store.reserveOdo(for: vehicle.id) {
             let roughKmpl = vehicle.resolvedClaimedKmpl
                 ?? vehicle.fuelType.fallbackKmpl
-            if let litres = vehicle.resolvedReserveLitres, litres > 0, roughKmpl > 0 {
+            if let litres = vehicle.reserveCapacityLitres, litres > 0, roughKmpl > 0 {
                 let rangeKm = litres * roughKmpl
                 let current = max(store.lastOdo(for: vehicle.id) ?? marked, marked)
                 let kmLeft = max(0, marked + rangeKm - current)

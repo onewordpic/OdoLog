@@ -747,7 +747,7 @@ struct VehicleHeroCard: View {
                     DashboardRouter.shared.open(vehicleID: vehicle.id)
                 }
                 if let onToggleReserve {
-                    pill(isOnReserve ? "Main tank" : "Reserve", "exclamationmark.fuelpump", filled: false, action: onToggleReserve)
+                    pill(isOnReserve ? "Main tank" : "Reserve", "fuelpump.exclamationmark", filled: false, action: onToggleReserve)
                 }
                 if let onOpen {
                     pill("Details", "arrow.right", filled: false, action: onOpen)

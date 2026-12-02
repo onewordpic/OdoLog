@@ -181,13 +181,17 @@ struct RootView: View {
                         selectedTab = .log
                         logFuelVehicle = vehicle
                     }
-                    if vehicle.icon.supportsReserveTap && vehicle.hasReserve {
+                    if vehicle.tracksReserve {
                         if store.reserveOdo(for: vehicle.id) != nil {
-                            Button("Clear reserve for \(vehicle.displayName)", systemImage: "fuelpump") {
-                                store.clearReserveWithoutRefuel(for: vehicle.id, at: store.lastOdo(for: vehicle.id))
+                            Button("Clear \(vehicle.reserveTerm.lowercased()) for \(vehicle.displayName)", systemImage: "fuelpump") {
+                                if vehicle.icon == .car {
+                                    store.clearReserve(for: vehicle.id, at: store.lastOdo(for: vehicle.id), note: "Fuel light cleared")
+                                } else {
+                                    store.clearReserveWithoutRefuel(for: vehicle.id, at: store.lastOdo(for: vehicle.id))
+                                }
                             }
                         } else {
-                            Button("Set reserve for \(vehicle.displayName)", systemImage: "exclamationmark.fuelpump.fill") {
+                            Button(vehicle.icon == .car ? "Fuel light on for \(vehicle.displayName)" : "Set reserve for \(vehicle.displayName)", systemImage: "fuelpump.exclamationmark.fill") {
                                 beginReservePrompt(for: vehicle)
                             }
                         }

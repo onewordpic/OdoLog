@@ -52,6 +52,17 @@ struct DrivingDashboardView: View {
                 DashboardOdometer(kilometres: $0, timestamp: DashboardLogTime.date(fill.refuelDate, createdAt: fill.createdAt))
             }
         }
+        let kmPerLitre = store.mileageResult(for: vehicle.id).kmpl ?? store.effectiveKmpl(for: vehicle)
+        if let marked = store.reserveOdo(for: vehicle.id), let reserveLitres = vehicle.reserveCapacityLitres {
+            let current = [obdOdometer, latestManual, location.gpsOdometer]
+                .compactMap { $0?.kilometres }.filter { $0.isFinite && $0 >= marked }.max()
+            let logged = store.lastOdo(for: vehicle.id).flatMap { $0 >= marked ? $0 : nil }
+            if let onReserve = DashboardFuelEstimate.onReserve(
+                capacity: preferences.tankCapacityLitres(for: vehicle), kmPerLitre: kmPerLitre,
+                reserveLitres: reserveLitres, markedKm: marked, currentKm: [current, logged].compactMap { $0 }.max()) {
+                return onReserve
+            }
+        }
         return DashboardFuelEstimate.calculate(
             capacity: preferences.tankCapacityLitres(for: vehicle),
             kmPerLitre: store.mileageResult(for: vehicle.id).kmpl,

@@ -558,7 +558,8 @@ final class OdoLogStore {
         let trimmedReg = regNumber.flatMap { $0.isEmpty ? nil : $0 }
         let trimmedOwner = ownerName.flatMap { $0.isEmpty ? nil : $0 }
         let reserveEnabled = icon.supportsReserveTap && hasReserve
-        let litres = reserveEnabled ? reserveLitres : nil
+        // Cars keep the litres their low-fuel light leaves, without the bike reserve-tap mode.
+        let litres = icon != .scooter ? reserveLitres : nil
         persistClaimedMileage(claimedMileageKmpl, for: id)
         let vehicle = Vehicle(
             id: id,
@@ -578,7 +579,7 @@ final class OdoLogStore {
         try upsertLocalVehicle(vehicle)
         try refreshLocal(accountId: userId)
         await pushOrEnqueue(.upsertVehicle(vehicle))
-        if !reserveEnabled, reserveOdo(for: id) != nil {
+        if icon == .scooter, reserveOdo(for: id) != nil {
             clearReserve(for: id, at: lastOdo(for: id), note: "Reserve tap disabled")
         }
     }
@@ -661,7 +662,7 @@ final class OdoLogStore {
             markReserve(for: vehicleId, at: odoKm, date: date, note: "Reserve recorded with refuel")
         }
         if Self.shouldClearReserve(amount: amount, rate: rate, litres: litres),
-           vehicle(id: vehicleId)?.icon == .bike,
+           vehicle(id: vehicleId)?.tracksReserve == true,
            reserveOdo(for: vehicleId) != nil {
             clearReserve(for: vehicleId, at: odoKm, date: date, note: "Cleared on refuel")
         }
@@ -713,7 +714,7 @@ final class OdoLogStore {
         try refreshLocal(accountId: userId)
         if wasNewestRefuel,
            Self.shouldClearReserve(amount: amount, rate: rate, litres: litres),
-           vehicle(id: vehicleId)?.icon == .bike,
+           vehicle(id: vehicleId)?.tracksReserve == true,
            reserveOdo(for: vehicleId) != nil {
             clearReserve(for: vehicleId, at: odoKm, date: date, note: "Cleared on edited refuel")
         }
@@ -944,6 +945,7 @@ final class OdoLogStore {
     func markReserve(for vehicleId: UUID, at odo: Double, date: Date = .now, note: String? = nil) {
         UserDefaults.standard.set(odo, forKey: "odolog.reserve.\(vehicleId.uuidString)")
         reserveRevision += 1
+        HomeAssistantSync.shared.schedule(from: self)
         appendReserveEvent(
             ReserveEvent(
                 vehicleId: vehicleId,
@@ -957,8 +959,8 @@ final class OdoLogStore {
 
     func validateReserveOdometer(_ odo: Double, for vehicleId: UUID) throws {
         guard odo > 0 else { throw OdoLogError.odoRequired }
-        if let last = lastOdo(for: vehicleId),
-           odo < last || (Self.strictOdoEnabled && odo <= last) {
+        // Reserve can start right at the last reading (light came on as you pulled in).
+        if let last = lastOdo(for: vehicleId), odo < last {
             throw OdoLogError.odoTooLow(last: last)
         }
     }
@@ -967,6 +969,7 @@ final class OdoLogStore {
         let previous = reserveOdo(for: vehicleId)
         UserDefaults.standard.removeObject(forKey: "odolog.reserve.\(vehicleId.uuidString)")
         reserveRevision += 1
+        HomeAssistantSync.shared.schedule(from: self)
         guard previous != nil else { return }
         let resolvedOdo = odo ?? previous ?? lastOdo(for: vehicleId) ?? 0
         guard resolvedOdo > 0 else { return }
@@ -1047,6 +1050,7 @@ final class OdoLogStore {
             _ = reserveRange(for: vehicle)
         }
         reserveRevision += 1
+        HomeAssistantSync.shared.schedule(from: self)
     }
 
     func kmpl(for vehicleId: UUID) -> Double? {
@@ -1239,7 +1243,28 @@ final class OdoLogStore {
         return claimed > 0 ? claimed : nil
     }
 
+    /// Fuel left and range. While the vehicle is on reserve (or a car's low-fuel light is on)
+    /// that real reading wins: the bar drops to the last segment and km left counts down the
+    /// reserve litres.
     func range(for vehicle: Vehicle) -> RangeEstimate? {
+        guard var estimate = baseRange(for: vehicle) else { return nil }
+        guard let reserve = reserveRange(for: vehicle), reserve.isActive, let kmLeft = reserve.kmLeft else {
+            return estimate
+        }
+        // Measure the bar against the whole tank, not a small last fill, so reserve reads as reserve.
+        let fills = refuels(for: vehicle.id).filter { $0.litres > 0 }
+        if let tank = DashboardPreferences.shared.tankCapacityLitres(for: vehicle) ?? estimatedTankLitres(from: fills.reversed()),
+           tank > 0 {
+            estimate.fullRangeKm = max(estimate.fullRangeKm, tank * reserve.kmPerL)
+        }
+        estimate.kmLeft = kmLeft
+        estimate.litresLeft = kmLeft / reserve.kmPerL
+        estimate.kmPerL = reserve.kmPerL
+        if let suggested = reserve.suggestedRefuelOdo { estimate.nextOdo = suggested }
+        return estimate
+    }
+
+    private func baseRange(for vehicle: Vehicle) -> RangeEstimate? {
         guard vehicle.fuelType.isFuelable else { return nil }
         let fills = refuels(for: vehicle.id)
         let kmPerL = kmpl(for: vehicle.id)
@@ -1319,9 +1344,8 @@ final class OdoLogStore {
 
     /// How far the fixed reserve tank will take you, and when to refuel before empty.
     func reserveRange(for vehicle: Vehicle) -> ReserveRangeEstimate? {
-        guard vehicle.hasReserve,
-              vehicle.icon.supportsReserveTap,
-              let litres = vehicle.resolvedReserveLitres,
+        guard vehicle.tracksReserve,
+              let litres = vehicle.reserveCapacityLitres,
               litres > 0 else { return nil }
         let measured = kmpl(for: vehicle.id)
         let claimed = vehicle.resolvedClaimedKmpl ?? vehicle.fuelType.fallbackKmpl
@@ -2112,6 +2136,7 @@ final class OdoLogStore {
             litres: sorted.reduce(0) { $0 + $1.litres },
             count: sorted.count
         )
+        HomeAssistantSync.shared.schedule(from: self)
     }
 
     private func deleteLocalVehicle(id: UUID, context: ModelContext) throws {

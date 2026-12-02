@@ -88,6 +88,22 @@ nonisolated struct DashboardFuelEstimate: Equatable {
         guard range.isFinite else { return nil }
         return Self(litres: litres, rangeKm: range, fraction: litres / capacity)
     }
+
+    /// On reserve (or with a car's low-fuel light on) the reading at that moment wins: count
+    /// the reserve litres down from the odometer where it started.
+    static func onReserve(capacity: Double?, kmPerLitre: Double?, reserveLitres: Double,
+                          markedKm: Double, currentKm: Double?) -> Self? {
+        guard let kmPerLitre, kmPerLitre.isFinite, kmPerLitre > 0, reserveLitres > 0 else { return nil }
+        let driven = max(0, (currentKm ?? markedKm) - markedKm)
+        let litres = max(0, reserveLitres - driven / kmPerLitre)
+        let fraction: Double
+        if let capacity, capacity.isFinite, capacity > 0 {
+            fraction = min(1, litres / capacity)
+        } else {
+            fraction = 0.1 * litres / reserveLitres
+        }
+        return Self(litres: litres, rangeKm: litres * kmPerLitre, fraction: fraction)
+    }
 }
 
 nonisolated enum DashboardTheme: String, CaseIterable, Identifiable {

@@ -63,6 +63,8 @@ struct AdvancedSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            HomeAssistantSection()
+
             Section {
                 Text("Export a JSON backup or CSV from Settings → Your data before resetting. This cannot be undone.")
                     .font(.footnote)
@@ -172,6 +174,43 @@ struct AdvancedSettingsView: View {
             resultMessage = message
         } catch {
             resultMessage = error.localizedDescription
+        }
+    }
+}
+
+/// Sends fills, spend and distance-to-empty to a Home Assistant webhook.
+private struct HomeAssistantSection: View {
+    @Environment(OdoLogStore.self) private var store
+    @Bindable private var sync = HomeAssistantSync.shared
+    @State private var isSending = false
+
+    var body: some View {
+        Section {
+            Toggle("Send to Home Assistant", isOn: $sync.isEnabled)
+            TextField("https://…/api/webhook/…", text: $sync.webhookURL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .font(.footnote.monospaced())
+            Button(isSending ? "Sending…" : "Send now") {
+                isSending = true
+                Task {
+                    await sync.sendNow(from: store)
+                    isSending = false
+                }
+            }
+            .disabled(isSending || sync.webhookURL.isEmpty)
+            if let result = sync.lastResult {
+                LabeledContent("Last send", value: result)
+                    .font(.footnote)
+            }
+        } header: {
+            Text("Home Assistant")
+        } footer: {
+            Text("Posts each vehicle's last fill and its cost, monthly spend, km/L and km to empty to this webhook whenever they change. Nothing is sent while this is off.")
+        }
+        .onChange(of: sync.isEnabled) { _, on in
+            if on { sync.schedule(from: store) }
         }
     }
 }

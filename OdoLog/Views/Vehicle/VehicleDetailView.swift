@@ -213,7 +213,7 @@ struct VehicleDetailView: View {
                     }
                 }
 
-                if displayed.icon.supportsReserveTap && displayed.hasReserve {
+                if displayed.tracksReserve {
                     reserveSection(displayed)
                 } else if displayed.icon.supportsReserveTap {
                     DashCard {
@@ -338,8 +338,8 @@ struct VehicleDetailView: View {
     private func reserveSection(_ displayed: Vehicle) -> some View {
         DashCard {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Reserve tap").font(.headline)
-                if displayed.reserveLitres == nil || (displayed.reserveLitres ?? 0) <= 0 {
+                Text(displayed.icon == .car ? "Low-fuel light" : "Reserve tap").font(.headline)
+                if displayed.reserveCapacityLitres == nil {
                     Text("Set your reserve tank size in Edit so OdoLog can estimate how far you’ll go and when to refuel.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -348,19 +348,19 @@ struct VehicleDetailView: View {
                         .foregroundStyle(settings.accentColor)
                 }
                 if let estimate = model.reserveEstimate, !estimate.isActive {
-                    Text("Reserve holds about \(Format.km(estimate.reserveRangeKm)) at \(estimate.estimated ? "typical" : "your") \(Format.kmpl(estimate.kmPerL)).")
+                    Text("\(displayed.icon == .car ? "After the light comes on you have" : "Reserve holds") about \(Format.km(estimate.reserveRangeKm)) at \(estimate.estimated ? "typical" : "your") \(Format.kmpl(estimate.kmPerL)).")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
                 if let markedOdo = model.reserveOdo {
-                    Label("On reserve since \(Format.km(markedOdo))", systemImage: "exclamationmark.fuelpump.fill")
+                    Label("\(displayed.icon == .car ? "Fuel light on" : "On reserve") since \(Format.km(markedOdo))", systemImage: "fuelpump.exclamationmark.fill")
                         .foregroundStyle(reserveAccent(for: model.reserveEstimate?.status))
                     if let estimate = model.reserveEstimate,
                        let kmLeft = estimate.kmLeft,
                        let suggested = estimate.suggestedRefuelOdo,
                        let empty = estimate.emptyOdo {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("~\(Format.km(kmLeft)) left on reserve")
+                            Text("~\(Format.km(kmLeft)) left\(displayed.icon == .car ? "" : " on reserve")")
                                 .font(.title3.weight(.bold))
                                 .foregroundStyle(reserveAccent(for: estimate.status))
                             LabeledContent("Refuel by", value: Format.km(suggested))
@@ -370,7 +370,7 @@ struct VehicleDetailView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    Button("Clear reserve mode") {
+                    Button(displayed.icon == .car ? "Clear fuel light" : "Clear reserve mode") {
                         store.clearReserve(
                             for: displayed.id,
                             at: model.lastOdoNumeric ?? markedOdo,
@@ -383,11 +383,11 @@ struct VehicleDetailView: View {
                     }
                 } else {
                     Button { model.showReserveSheet = true } label: {
-                        Label("I switched to reserve", systemImage: "fuelpump.fill")
+                        Label(displayed.icon == .car ? "Fuel light came on" : "I switched to reserve", systemImage: "fuelpump.fill")
                     }
                 }
-                if let litres = displayed.reserveLitres, litres > 0 {
-                    Text("Reserve capacity: \(Format.litres(litres))")
+                if let litres = displayed.reserveCapacityLitres, litres > 0 {
+                    Text("\(displayed.icon == .car ? "Left when the light comes on" : "Reserve capacity"): \(Format.litres(litres))\(displayed.resolvedReserveLitres == nil ? " (typical; set yours in Edit)" : "")")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -514,14 +514,16 @@ private struct MarkReserveSheet: View {
     var body: some View {
         Form {
             Section {
-                Text("Record the odometer when you flip the fuel tap to reserve. OdoLog estimates how far reserve will take you and suggests a refuel odo before empty.")
+                Text(vehicle.icon == .car
+                     ? "Record the odometer when the low-fuel light comes on. OdoLog estimates how far the fuel left will take you and suggests a refuel odo before empty."
+                     : "Record the odometer when you flip the fuel tap to reserve. OdoLog estimates how far reserve will take you and suggests a refuel odo before empty.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 TextField("Odometer (km)", text: $odo)
                     .keyboardType(.decimalPad)
             }
         }
-        .navigationTitle("Switched to reserve")
+        .navigationTitle(vehicle.icon == .car ? "Fuel light on" : "Switched to reserve")
         .keyboardDoneButton()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

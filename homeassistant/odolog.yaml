@@ -1,0 +1,147 @@
+# OdoLog → Home Assistant
+#
+# Copy to <config>/packages/odolog.yaml and make sure configuration.yaml has:
+#   homeassistant:
+#     packages: !include_dir_named packages
+# 1. Replace CHANGE-ME-odolog-webhook-id below (twice: here and in the trigger) with a
+#    long random id, e.g. the output of:  openssl rand -hex 16
+# 2. Restart Home Assistant (or Developer tools ▸ YAML ▸ reload Template entities and
+#    Automations).
+# 3. In OdoLog go to Settings ▸ Advanced ▸ Home Assistant, paste the webhook URL,
+#    turn it on and tap "Send now":
+#
+#      https://<your-home-assistant>/api/webhook/CHANGE-ME-odolog-webhook-id
+#
+#    Use an https address the phone can reach away from home (Nabu Casa, a tunnel, or
+#    your own domain). The webhook id works like a password: anyone with it can post
+#    fake values, so keep it private.
+#
+# Sensors follow your current OdoLog vehicle (the one Log fuel opens on).
+# To pin one vehicle, replace `trigger.json.featured` below with its key,
+# e.g. 'hyundai_i20' (lowercase name, spaces → underscores; the key list is
+# in the "OdoLog vehicles" attribute of sensor.odolog_vehicle).
+
+template:
+  - triggers:
+      - trigger: webhook
+        webhook_id: CHANGE-ME-odolog-webhook-id
+        allowed_methods: [POST]
+        local_only: false
+    variables:
+      v: "{{ trigger.json.vehicles[trigger.json.featured] | default({}) }}"
+      fill: "{{ v.last_refuel | default({}) }}"
+    sensor:
+      - name: OdoLog vehicle
+        unique_id: odolog_vehicle
+        icon: mdi:car
+        state: "{{ v.name | default('unknown') }}"
+        attributes:
+          vehicles: "{{ trigger.json.vehicles.keys() | list }}"
+          fuel_type: "{{ v.fuel_type | default(none) }}"
+          updated: "{{ trigger.json.sent_at }}"
+
+      - name: OdoLog last refuel cost
+        unique_id: odolog_last_refuel_cost
+        icon: mdi:gas-station
+        device_class: monetary
+        unit_of_measurement: INR
+        state: "{{ fill.amount_inr | default(none) }}"
+        attributes:
+          date: "{{ fill.date | default(none) }}"
+          litres: "{{ fill.litres | default(none) }}"
+          rate_per_litre: "{{ fill.rate_per_litre | default(none) }}"
+          odo_km: "{{ fill.odo_km | default(none) }}"
+          full_tank: "{{ fill.full_tank | default(none) }}"
+          brand: "{{ fill.brand | default(none) }}"
+
+      - name: OdoLog last refuel date
+        unique_id: odolog_last_refuel_date
+        icon: mdi:calendar
+        device_class: date
+        state: "{{ fill.date | default(none) }}"
+
+      - name: OdoLog last refuel litres
+        unique_id: odolog_last_refuel_litres
+        icon: mdi:fuel
+        device_class: volume
+        unit_of_measurement: L
+        state: "{{ fill.litres | default(none) }}"
+
+      - name: OdoLog fuel price
+        unique_id: odolog_fuel_price
+        icon: mdi:cash
+        unit_of_measurement: INR/L
+        state: "{{ fill.rate_per_litre | default(none) }}"
+
+      - name: OdoLog fuel spend this month
+        unique_id: odolog_spend_this_month
+        icon: mdi:cash-multiple
+        device_class: monetary
+        unit_of_measurement: INR
+        state: "{{ v.spend_this_month_inr | default(none) }}"
+        attributes:
+          last_month: "{{ v.spend_last_month_inr | default(none) }}"
+          all_time: "{{ v.spend_total_inr | default(none) }}"
+          fills: "{{ v.refuel_count | default(none) }}"
+
+      - name: OdoLog distance to empty
+        unique_id: odolog_to_empty
+        icon: mdi:gauge-empty
+        device_class: distance
+        state_class: measurement
+        unit_of_measurement: km
+        state: "{{ v.to_empty_km | default(none) }}"
+        attributes:
+          refuel_by_odo_km: "{{ v.refuel_by_odo_km | default(none) }}"
+          full_range_km: "{{ v.full_range_km | default(none) }}"
+          from_gauge_reading: "{{ v.range_from_gauge | default(none) }}"
+          reserve_active: "{{ v.reserve_active | default(none) }}"
+          reserve_km_left: "{{ v.reserve_km_left | default(none) }}"
+          reserve_status: "{{ v.reserve_status | default(none) }}"
+
+      - name: OdoLog fuel left
+        unique_id: odolog_fuel_left
+        icon: mdi:fuel
+        device_class: volume
+        state_class: measurement
+        unit_of_measurement: L
+        state: "{{ v.fuel_left_l | default(none) }}"
+
+      - name: OdoLog tank level
+        unique_id: odolog_tank_level
+        icon: mdi:gauge
+        state_class: measurement
+        unit_of_measurement: "%"
+        state: "{{ v.tank_percent | default(none) }}"
+
+      - name: OdoLog mileage
+        unique_id: odolog_mileage
+        icon: mdi:speedometer
+        state_class: measurement
+        unit_of_measurement: km/L
+        state: "{{ v.kmpl | default(none) }}"
+        attributes:
+          estimated: "{{ v.kmpl_estimated | default(none) }}"
+
+      - name: OdoLog odometer
+        unique_id: odolog_odometer
+        icon: mdi:counter
+        device_class: distance
+        state_class: total_increasing
+        unit_of_measurement: km
+        state: "{{ v.odo_km | default(none) }}"
+
+automation:
+  - id: odolog_low_fuel
+    alias: OdoLog low fuel
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.odolog_distance_to_empty
+        below: 60
+    actions:
+      - action: persistent_notification.create
+        data:
+          title: Refuel soon
+          message: >
+            {{ states('sensor.odolog_vehicle') }} has about
+            {{ states('sensor.odolog_distance_to_empty') }} km left.
