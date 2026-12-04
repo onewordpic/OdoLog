@@ -11,6 +11,8 @@ struct OBDView: View {
     @State private var logFuelVehicle: Vehicle?
     @State private var finishedDrive: DriveBox?
     @State private var auto = AutoDrive.shared
+    @Environment(HUDLink.self) private var hud
+    @State private var showNavigation = false
 
     private var vehicle: Vehicle? {
         // Defaults to the car: OBD adapters are for cars, not bikes.
@@ -21,7 +23,10 @@ struct OBDView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if obd.status.isConnected { liveContent } else { connectContent }
+                DashboardDisplayCard { showNavigation = true }
+                if obd.status.isConnected { liveContent }
+                else if usingDisplay { DisplayCarDataView { showPicker = true } }
+                else { connectContent }
             }
             .padding(16)
         }
@@ -35,6 +40,7 @@ struct OBDView: View {
             }
         }
         .onAppear { obd.store = store }
+        .fullScreenCover(isPresented: $showNavigation) { NavigateView() }
         .sheet(isPresented: $showPicker) { AdapterPickerView(vehicle: vehicle) }
         .sheet(isPresented: $showCodes) { NavigationStack { DTCView() } }
         .sheet(item: $logFuelVehicle) { v in NavigationStack { LogFuelSheet(vehicle: v) } }
@@ -45,6 +51,12 @@ struct OBDView: View {
 
     private var isBusy: Bool {
         switch obd.status { case .connecting, .initializing: true; default: false }
+    }
+
+    /// The dashboard display relays car data from its own adapter; show that while OdoLog's
+    /// own BLE adapter isn't connected.
+    private var usingDisplay: Bool {
+        hud.state == .connected && !obd.status.isConnected && !isBusy
     }
 
     @ViewBuilder private var connectContent: some View {

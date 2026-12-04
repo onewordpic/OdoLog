@@ -10,10 +10,18 @@ struct OdoLogApp: App {
     @State private var fuelPrices = FuelPriceStore()
     @State private var weather = WeatherStore()
     @State private var incomingMessage: String?
+    // OdoLog Display (ESP32 dashboard display): BLE link + turn-by-turn that feeds it.
+    @State private var hudLink: HUDLink
+    @State private var nav: NavigationEngine
 
     init() {
         let store = OdoLogStore()
         _store = State(initialValue: store)
+        let hudLink = HUDLink()
+        let nav = NavigationEngine()
+        nav.onSnapshot = { [weak hudLink] in hudLink?.sendNav($0) }
+        _hudLink = State(initialValue: hudLink)
+        _nav = State(initialValue: nav)
         AppDependencyManager.shared.add(dependency: store)
         // Early, so iOS can hand back a Bluetooth connection it made while OdoLog was closed.
         AutoDrive.shared.start(store: store)
@@ -26,6 +34,8 @@ struct OdoLogApp: App {
                 .environment(settings)
                 .environment(fuelPrices)
                 .environment(weather)
+                .environment(hudLink)
+                .environment(nav)
                 .preferredColorScheme(settings.appearance.colorScheme)
                 .formStyle(OdoFormStyle())
                 .onOpenURL { url in
