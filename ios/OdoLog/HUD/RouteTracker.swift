@@ -43,10 +43,13 @@ struct RouteTracker {
         var acc = 0.0
         var out: [RouteStep] = []
         for (i, step) in route.steps.enumerated() {
-            let at = acc * scale
+            // A step's polyline is the road leading up to its instruction: the maneuver happens at
+            // the END of the step (e.g. 638 m of MG Road, then "Turn right at MG Circle").
             acc += step.distance
+            let at = acc * scale
             let text = step.instructions
-            let angle = i > 0 ? Self.turnAngle(prev: route.steps[i - 1].polyline, next: step.polyline) : nil
+            let angle = i + 1 < route.steps.count
+                ? Self.turnAngle(prev: step.polyline, next: route.steps[i + 1].polyline) : nil
             var m = i == 0 ? Maneuver.depart : ManeuverParser.maneuver(for: text, turnAngle: angle)
             if i > 0 && text.isEmpty { m = .straight }
             let street = m == .arrive ? destinationName : ManeuverParser.street(from: text)
