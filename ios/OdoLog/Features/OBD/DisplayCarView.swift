@@ -59,6 +59,9 @@ struct DashboardDisplayCard: View {
                         }
                     }
                     .font(.subheadline.weight(.medium))
+                    if !hud.diagnostics.isEmpty {
+                        Text(hud.diagnostics).font(.caption).foregroundStyle(Theme.tertiaryText)
+                    }
                 }
                 .padding(.top, 10)
             } label: {
@@ -68,6 +71,7 @@ struct DashboardDisplayCard: View {
             .tint(Theme.secondaryText)
         }
         .card()
+        .onAppear { if hud.state != .connected { hud.connect() } }
         .confirmationDialog("Forget this display?", isPresented: $confirmForget, titleVisibility: .visible) {
             Button("Forget display", role: .destructive) { hud.forget() }
         } message: {

@@ -6,6 +6,8 @@ enum HUDProtocol {
     static let service = CBUUID(string: "7A1E0001-5C3B-4F6A-9D2E-1B8C4E6F0A11")
     static let command = CBUUID(string: "7A1E0002-5C3B-4F6A-9D2E-1B8C4E6F0A11")
     static let car = CBUUID(string: "7A1E0003-5C3B-4F6A-9D2E-1B8C4E6F0A11")
+    /// The firmware's advertised name (BLE_NAME in Config.h).
+    static let deviceName = "OdoLog Display"
 
     static let clear = "X"
     static let demo = "D"

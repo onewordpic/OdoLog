@@ -24,12 +24,18 @@ final class HUDLink: NSObject {
         didSet { UserDefaults.standard.set(brightness, forKey: "hud.brightness"); sendSettings() }
     }
     var hasPairedDevice: Bool { savedID != nil }
+    /// What the link is doing right now, for troubleshooting in the UI.
+    var diagnostics = ""
 
     @ObservationIgnored private var central: CBCentralManager!
     @ObservationIgnored private var peripheral: CBPeripheral?
     @ObservationIgnored private var commandChar: CBCharacteristic?
     @ObservationIgnored private var lastNav = HUDProtocol.clear
     @ObservationIgnored private var lastNavSent = Date.distantPast
+    @ObservationIgnored private var retryTimer: Timer?
+    @ObservationIgnored private var retryTicks = 0
+    @ObservationIgnored private var connectingSince: Date?
+    @ObservationIgnored private var nearby = Set<UUID>()
     @ObservationIgnored private var savedID: UUID? {
         get { UserDefaults.standard.string(forKey: "hud.peripheralID").flatMap(UUID.init(uuidString:)) }
         set { UserDefaults.standard.set(newValue?.uuidString, forKey: "hud.peripheralID") }
@@ -106,7 +112,59 @@ final class HUDLink: NSObject {
             central.connect(p)
         } else {
             state = .searching
-            central.scanForPeripherals(withServices: [HUDProtocol.service])
+            startScan(filtered: true)
+        }
+        startRetryTimer()
+    }
+
+    /// Scans for the display. Alternates between a service-filtered scan (works in the background)
+    /// and an unfiltered one matched by name/service (catches displays iOS doesn't match by filter).
+    private func startScan(filtered: Bool) {
+        if central.isScanning { central.stopScan() }
+        central.scanForPeripherals(withServices: filtered ? [HUDProtocol.service] : nil)
+        diagnostics = "Searching (\(filtered ? "by service" : "all devices")) · \(nearby.count) Bluetooth devices seen"
+    }
+
+    /// While not connected, keep retrying: the display may already be connected to this phone
+    /// through another app (it then stops advertising), or a first connection attempt may hang.
+    private func startRetryTimer() {
+        guard retryTimer == nil else { return }
+        retryTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.retryTick() }
+        }
+    }
+
+    private func retryTick() {
+        guard central.state == .poweredOn else { return }
+        retryTicks += 1
+        switch state {
+        case .connected:
+            retryTimer?.invalidate()
+            retryTimer = nil
+        case .searching:
+            if let p = central.retrieveConnectedPeripherals(withServices: [HUDProtocol.service]).first {
+                central.stopScan()
+                adopt(p)
+                state = .connecting
+                connectingSince = Date()
+                diagnostics = "Display already connected to this phone, joining"
+                central.connect(p)
+            } else {
+                startScan(filtered: retryTicks % 2 == 0)
+            }
+        case .connecting:
+            // A display found by scanning that never finishes connecting: drop it and search again.
+            // (A saved display keeps its pending connection, which completes when it powers up.)
+            if let since = connectingSince, Date().timeIntervalSince(since) > 15, let p = peripheral {
+                central.cancelPeripheralConnection(p)
+                peripheral = nil
+                connectingSince = nil
+                diagnostics = "Connection attempt timed out, searching again"
+                state = .searching
+                startScan(filtered: true)
+            }
+        default:
+            break
         }
     }
 
@@ -118,6 +176,7 @@ final class HUDLink: NSObject {
 
     private func didBecomeReady() {
         state = .connected
+        diagnostics = "Connected"
         write(HUDProtocol.time(), reliable: true)
         sendSettings()
         write(lastNav, reliable: true)
@@ -146,10 +205,22 @@ extension HUDLink: CBCentralManagerDelegate {
     nonisolated func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                                     advertisementData: [String: Any], rssi RSSI: NSNumber) {
         MainActor.assumeIsolated {
-            if let id = savedID, id != peripheral.identifier { return }
+            nearby.insert(peripheral.identifier)
+            let services = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? [])
+                + (advertisementData[CBAdvertisementDataOverflowServiceUUIDsKey] as? [CBUUID] ?? [])
+            let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name
+            guard services.contains(HUDProtocol.service) || name == HUDProtocol.deviceName else {
+                if state == .searching { diagnostics = "Searching · \(nearby.count) Bluetooth devices seen, display not seen yet" }
+                return
+            }
+            // Ignore other displays while our saved one is still known to this phone.
+            if let id = savedID, id != peripheral.identifier,
+               !central.retrievePeripherals(withIdentifiers: [id]).isEmpty { return }
             central.stopScan()
             adopt(peripheral)
             state = .connecting
+            connectingSince = Date()
+            diagnostics = "Found \(name ?? "display") (\(RSSI) dBm), connecting"
             central.connect(peripheral)
         }
     }
@@ -159,6 +230,8 @@ extension HUDLink: CBCentralManagerDelegate {
             central.stopScan()
             savedID = peripheral.identifier
             adopt(peripheral)
+            connectingSince = nil
+            diagnostics = "Connected, setting up"
             peripheral.discoverServices([HUDProtocol.service])
         }
     }
@@ -170,7 +243,9 @@ extension HUDLink: CBCentralManagerDelegate {
             car.obd = .disconnected
             guard self.peripheral == peripheral, savedID != nil else { return }
             state = .connecting
+            diagnostics = "Display disconnected\(error.map { " (\($0.localizedDescription))" } ?? ""), waiting for it"
             central.connect(peripheral) // auto-reconnect when the car turns back on
+            startRetryTimer()
         }
     }
 
