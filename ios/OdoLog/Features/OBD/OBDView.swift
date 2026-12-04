@@ -14,7 +14,7 @@ struct OBDView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                NavigateEntryCard { showNavigation = true }
+                DashboardDisplayCard { showNavigation = true }
                 switch obd.status {
                 case .live: liveContent
                 default:
@@ -41,19 +41,15 @@ struct OBDView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            DisplayStatusPill()
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(statusLine).font(.subheadline).foregroundStyle(Theme.secondaryText)
-                    Text(title)
-                        .font(.system(size: 30, weight: .medium))
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                }
-                Spacer()
-                if obd.status.isConnected {
-                    CircleIconButton(systemImage: "xmark", tint: .white) { obd.disconnect() }
-                }
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(statusLine).font(.subheadline).foregroundStyle(Theme.secondaryText)
+                Text(obd.status.isConnected ? (obd.adapterName ?? "Connected") : "Live diagnostics")
+                    .font(.system(size: 30, weight: .medium))
+            }
+            Spacer()
+            if obd.status.isConnected {
+                CircleIconButton(systemImage: "xmark", tint: .white) { obd.disconnect() }
             }
         }
         .padding(.top, 12)
@@ -62,15 +58,8 @@ struct OBDView: View {
     /// Car data comes from the dashboard display when it's connected and no BLE adapter is.
     private var usingDisplay: Bool { hud.state == .connected && !obd.status.isConnected && !isBusy }
 
-    private var title: String {
-        if obd.status.isConnected { return obd.adapterName ?? "Connected" }
-        if usingDisplay { return hud.deviceName ?? "OdoLog Display" }
-        return "Live diagnostics"
-    }
-
     private var statusLine: String {
         switch obd.status {
-        case .disconnected where usingDisplay: "Car data via display"
         case .disconnected: "Not connected"
         case .connecting(let n): "Connecting to \(n)…"
         case .initializing: "Talking to your car…"

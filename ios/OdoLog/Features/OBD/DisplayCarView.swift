@@ -1,38 +1,86 @@
 import SwiftUI
 
-/// Drive-tab entry into full-screen navigation; shows the active route when one is running.
-struct NavigateEntryCard: View {
+/// Everything for the OdoLog Display, in one card on the OBD panel: link status, Navigate,
+/// and the display's own settings (units, brightness, demo, forget).
+struct DashboardDisplayCard: View {
     @Environment(NavigationEngine.self) private var nav
     @Environment(HUDLink.self) private var hud
-    let open: () -> Void
+    let openNavigation: () -> Void
+    @State private var showSettings = false
+    @State private var confirmForget = false
 
     var body: some View {
-        Button(action: open) {
-            HStack(spacing: 14) {
-                Image(systemName: nav.isNavigating ? (nav.snapshot?.maneuver.symbolName ?? "location.north.fill")
-                                                   : "arrow.triangle.turn.up.right.diamond.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.black)
-                    .frame(width: 48, height: 48)
-                    .background(Theme.lime, in: .circle)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline).foregroundStyle(.white).lineLimit(1)
-                    Text(subtitle).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").foregroundStyle(Theme.tertiaryText)
+        @Bindable var hud = hud
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Dashboard display").font(.subheadline.weight(.semibold))
+                Spacer()
+                DisplayStatusPill()
             }
-            .card()
+
+            Button(action: openNavigation) {
+                HStack(spacing: 14) {
+                    Image(systemName: nav.isNavigating ? (nav.snapshot?.maneuver.symbolName ?? "location.north.fill")
+                                                       : "arrow.triangle.turn.up.right.diamond.fill")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.black)
+                        .frame(width: 48, height: 48)
+                        .background(Theme.lime, in: .circle)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(navTitle).font(.headline).foregroundStyle(.white).lineLimit(1)
+                        Text(navSubtitle).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").foregroundStyle(Theme.tertiaryText)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+
+            DisclosureGroup(isExpanded: $showSettings) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Picker("Distance units", selection: $hud.units) {
+                        ForEach(HUDUnits.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    HStack(spacing: 10) {
+                        Image(systemName: "sun.min").foregroundStyle(Theme.secondaryText)
+                        Slider(value: $hud.brightness, in: 1...255).tint(Theme.lime)
+                        Image(systemName: "sun.max.fill").foregroundStyle(Theme.secondaryText)
+                    }
+                    .accessibilityLabel("Display brightness")
+                    HStack(spacing: 10) {
+                        Button("Show demo") { hud.sendDemo() }
+                            .disabled(hud.state != .connected)
+                        Spacer()
+                        if hud.hasPairedDevice {
+                            Button("Forget display", role: .destructive) { confirmForget = true }
+                                .foregroundStyle(Theme.coral)
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                }
+                .padding(.top, 10)
+            } label: {
+                Text(hud.deviceName ?? (hud.hasPairedDevice ? "OdoLog Display" : "Display settings"))
+                    .font(.subheadline).foregroundStyle(Theme.secondaryText)
+            }
+            .tint(Theme.secondaryText)
         }
-        .buttonStyle(.plain)
+        .card()
+        .confirmationDialog("Forget this display?", isPresented: $confirmForget, titleVisibility: .visible) {
+            Button("Forget display", role: .destructive) { hud.forget() }
+        } message: {
+            Text("OdoLog will look for a display again and pair with the first one it finds.")
+        }
     }
 
-    private var title: String {
+    private var navTitle: String {
         guard nav.isNavigating else { return "Navigate" }
         return "To \(nav.destination?.name ?? "destination")"
     }
 
-    private var subtitle: String {
+    private var navSubtitle: String {
         if nav.isNavigating, let s = nav.snapshot {
             return "\(HUDFormat.duration(s.remainingTime)) · \(HUDFormat.distance(s.remainingDistance, hud.units)) · arrive \(HUDFormat.arrival(s.remainingTime))"
         }

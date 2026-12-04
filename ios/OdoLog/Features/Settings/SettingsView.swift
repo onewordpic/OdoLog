@@ -67,8 +67,6 @@ struct SettingsView: View {
                     }
             }
 
-            DashboardDisplaySection()
-
             Section("OBD") {
                 LabeledContent("Supported", value: "Bluetooth LE ELM327")
                 Link(destination: URL(string: "https://odolog.online")!) { Label("Open OdoLog on the web", systemImage: "safari") }
