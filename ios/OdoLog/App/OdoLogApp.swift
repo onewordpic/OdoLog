@@ -4,12 +4,25 @@ import SwiftUI
 struct OdoLogApp: App {
     @State private var store = AppStore.shared
     @State private var obd = OBDSession.shared
+    /// BLE link to the "OdoLog Display" dashboard (separate from the OBD adapter's BLEManager).
+    @State private var hudLink: HUDLink
+    @State private var nav: NavigationEngine
+
+    init() {
+        let hudLink = HUDLink()
+        let nav = NavigationEngine()
+        nav.onSnapshot = { [weak hudLink] in hudLink?.sendNav($0) }
+        _hudLink = State(initialValue: hudLink)
+        _nav = State(initialValue: nav)
+    }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(store)
                 .environment(obd)
+                .environment(hudLink)
+                .environment(nav)
                 .preferredColorScheme(.dark)
                 .tint(Theme.lime)
         }
@@ -18,6 +31,7 @@ struct OdoLogApp: App {
 
 struct RootView: View {
     @Environment(AppStore.self) private var store
+    @Environment(NavigationEngine.self) private var nav
     @Environment(\.scenePhase) private var scenePhase
     @State private var booted = false
 
@@ -42,6 +56,8 @@ struct RootView: View {
             booted = true
         }
         .onChange(of: scenePhase) { _, phase in
+            // Location runs in the background only while a route is active.
+            nav.setForeground(phase == .active)
             // Pull changes made on your other devices when coming back.
             if phase == .active, booted, store.mode != nil {
                 Task { await store.refresh() }

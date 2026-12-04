@@ -3,7 +3,9 @@ import SwiftUI
 struct OBDView: View {
     @Environment(AppStore.self) private var store
     @Environment(OBDSession.self) private var obd
+    @Environment(HUDLink.self) private var hud
     @State private var showPicker = false
+    @State private var showNavigation = false
     @State private var showCodes = false
     @State private var sheet: FormSheet?
     @State private var finishedDrive: RecordedDrive?
@@ -12,9 +14,16 @@ struct OBDView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
+                NavigateEntryCard { showNavigation = true }
                 switch obd.status {
                 case .live: liveContent
-                default: connectCard
+                default:
+                    // The user's classic-Bluetooth adapter is read by the OdoLog Display, which relays it.
+                    if usingDisplay {
+                        DisplayCarDataView { showPicker = true }
+                    } else {
+                        connectCard
+                    }
                 }
             }
             .padding(.horizontal, 20)
@@ -23,6 +32,7 @@ struct OBDView: View {
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showPicker) { AdapterPickerView() }
+        .fullScreenCover(isPresented: $showNavigation) { NavigateView() }
         .sheet(isPresented: $showCodes) { NavigationStack { DTCView() } .presentationBackground(Theme.background) }
         .sheet(item: $sheet) { FormSheetView(sheet: $0) }
         .sheet(item: Binding(get: { finishedDrive.map(DriveBox.init) }, set: { finishedDrive = $0?.drive })) { box in
@@ -31,22 +41,36 @@ struct OBDView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(statusLine).font(.subheadline).foregroundStyle(Theme.secondaryText)
-                Text(obd.status.isConnected ? (obd.adapterName ?? "Connected") : "Live diagnostics")
-                    .font(.system(size: 30, weight: .medium))
-            }
-            Spacer()
-            if obd.status.isConnected {
-                CircleIconButton(systemImage: "xmark", tint: .white) { obd.disconnect() }
+        VStack(alignment: .leading, spacing: 10) {
+            DisplayStatusPill()
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(statusLine).font(.subheadline).foregroundStyle(Theme.secondaryText)
+                    Text(title)
+                        .font(.system(size: 30, weight: .medium))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+                Spacer()
+                if obd.status.isConnected {
+                    CircleIconButton(systemImage: "xmark", tint: .white) { obd.disconnect() }
+                }
             }
         }
         .padding(.top, 12)
     }
 
+    /// Car data comes from the dashboard display when it's connected and no BLE adapter is.
+    private var usingDisplay: Bool { hud.state == .connected && !obd.status.isConnected && !isBusy }
+
+    private var title: String {
+        if obd.status.isConnected { return obd.adapterName ?? "Connected" }
+        if usingDisplay { return hud.deviceName ?? "OdoLog Display" }
+        return "Live diagnostics"
+    }
+
     private var statusLine: String {
         switch obd.status {
+        case .disconnected where usingDisplay: "Car data via display"
         case .disconnected: "Not connected"
         case .connecting(let n): "Connecting to \(n)…"
         case .initializing: "Talking to your car…"
