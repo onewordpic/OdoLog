@@ -35,6 +35,7 @@ struct RootView: View {
         }
         .animation(.easeInOut, value: store.mode)
         .task {
+            KeyboardDismisser.shared.install()
             await store.bootstrap()
             #if DEBUG
             await DemoData.seedIfRequested(store)

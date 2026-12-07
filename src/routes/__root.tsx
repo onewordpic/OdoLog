@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { initThemeFromStorage } from "@/components/theme-toggle";
 import { initThemingFromStorage } from "@/lib/theming";
 import { Toaster } from "@/components/ui/sonner";
+import { PasswordRecoveryDialog } from "@/components/password-recovery";
 
 const InstallPrompt = lazy(() =>
   import("@/components/install-prompt").then((m) => ({ default: m.InstallPrompt })),
@@ -163,6 +164,7 @@ function RootComponent() {
       <Suspense fallback={null}>
         <InstallPrompt />
       </Suspense>
+      <PasswordRecoveryDialog />
       <Toaster position="top-center" />
     </QueryClientProvider>
   );

@@ -8,6 +8,8 @@ struct WelcomeView: View {
     @State private var password = ""
     @State private var busy = false
     @State private var message: String?
+    @State private var info: String?
+    @State private var sendingReset = false
     @FocusState private var focus: Field?
     enum Field { case name, email, password }
 
@@ -40,10 +42,28 @@ struct WelcomeView: View {
                         .onSubmit(submit)
                         .padding(16)
                         .background(Theme.card, in: .rect(cornerRadius: 16, style: .continuous))
+                    if !isSignUp {
+                        HStack {
+                            Spacer()
+                            Button(action: sendReset) {
+                                HStack(spacing: 6) {
+                                    if sendingReset { ProgressView().controlSize(.small) }
+                                    Text("Forgot password?")
+                                }
+                            }
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(Theme.lime)
+                            .disabled(sendingReset)
+                        }
+                    }
                 }
 
                 if let message {
                     Text(message).font(.footnote).foregroundStyle(Theme.coral)
+                }
+                if let info {
+                    Label(info, systemImage: "envelope.badge")
+                        .font(.footnote).foregroundStyle(Theme.lime)
                 }
 
                 Button(action: submit) {
@@ -59,7 +79,7 @@ struct WelcomeView: View {
                 .opacity(email.isEmpty || password.count < 6 ? 0.5 : 1)
 
                 Button(isSignUp ? "Have an account? Sign in" : "New here? Create an account") {
-                    withAnimation { isSignUp.toggle(); message = nil }
+                    withAnimation { isSignUp.toggle(); message = nil; info = nil }
                 }
                 .font(.subheadline).foregroundStyle(Theme.secondaryText)
                 .frame(maxWidth: .infinity)
@@ -91,6 +111,27 @@ struct WelcomeView: View {
             .autocorrectionDisabled()
             .padding(16)
             .background(Theme.card, in: .rect(cornerRadius: 16, style: .continuous))
+    }
+
+    private func sendReset() {
+        let address = email.trimmingCharacters(in: .whitespaces)
+        message = nil
+        info = nil
+        guard address.contains("@") else {
+            message = "Enter your email above first."
+            focus = .email
+            return
+        }
+        sendingReset = true
+        Task {
+            defer { sendingReset = false }
+            do {
+                try await SupabaseClient.shared.sendPasswordReset(email: address)
+                info = "Reset link sent to \(address). Open it on any device, set a new password on odolog.online, then sign in here."
+            } catch {
+                message = error.localizedDescription
+            }
+        }
     }
 
     private func submit() {

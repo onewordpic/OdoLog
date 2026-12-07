@@ -49,6 +49,12 @@ actor SupabaseClient {
         return try storeSession(from: data)
     }
 
+    /// Emails a password-reset link. Opening it signs you in on odolog.online, which then
+    /// asks for a new password.
+    func sendPasswordReset(email: String) async throws {
+        _ = try await authRequest(path: "recover", body: ["email": email])
+    }
+
     func signOut() async {
         if let token = session?.accessToken {
             var req = URLRequest(url: SupabaseConfig.url.appending(path: "auth/v1/logout"))

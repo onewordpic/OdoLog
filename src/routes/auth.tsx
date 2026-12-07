@@ -63,6 +63,21 @@ function AuthPage() {
     }
   }
 
+  async function handleForgot() {
+    const address = email.trim();
+    if (!address.includes("@")) {
+      toast.error("Enter your email first.");
+      return;
+    }
+    setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(address, {
+      redirectTo: window.location.origin,
+    });
+    setLoading(false);
+    if (error) toast.error(error.message || "Couldn't send reset email");
+    else toast.success(`Reset link sent to ${address}. Check your inbox.`);
+  }
+
   async function handleGoogle() {
     setLoading(true);
     const result = await lovable.auth.signInWithOAuth("google", {
@@ -159,6 +174,18 @@ function AuthPage() {
               required
               minLength={6}
             />
+            {mode === "signin" && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleForgot}
+                  disabled={loading}
+                  className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
             <button
               type="submit"
               disabled={loading}

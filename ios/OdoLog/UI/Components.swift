@@ -165,8 +165,14 @@ struct VehicleHero: View {
             if let model = VehicleMedia.modelURL(vehicle.id) {
                 Car3DView(url: model)
                     .id(model)
-            } else if isI20 {
-                TiltableCar(image: Image("CarI20"), height: height)
+            } else if let cut = VehicleMedia.cutout(vehicle.id) {
+                Image(uiImage: cut).resizable().scaledToFit().frame(height: height * 0.92)
+            } else if VehicleMedia.photo(vehicle.id) == nil, let asset = VehicleMedia.bundledAsset(for: vehicle) {
+                // Studio cut-out, shown still.
+                Image(asset)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: height * 0.92)
             } else if let photo = VehicleMedia.photo(vehicle.id) {
                 Image(uiImage: photo)
                     .resizable().scaledToFill()
@@ -186,12 +192,6 @@ struct VehicleHero: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// Your i20 gets its bundled studio cutout unless you've set your own photo or model.
-    private var isI20: Bool {
-        vehicle.kind == .car && VehicleMedia.photo(vehicle.id) == nil
-            && "\(vehicle.name) \(vehicle.make ?? "")".lowercased().contains("i20")
-    }
-
     private var symbol: some View {
         Image(systemName: vehicle.kind.symbol)
             .resizable().scaledToFit()
@@ -199,41 +199,6 @@ struct VehicleHero: View {
             .foregroundStyle(LinearGradient(colors: [.white, .white.opacity(0.45)], startPoint: .top, endPoint: .bottom))
             .padding(.horizontal, 80)
             .padding(.vertical, 36)
-    }
-}
-
-/// Cut-out car render with a ground shadow; drag sideways to tilt it in 3D.
-struct TiltableCar: View {
-    let image: Image
-    let height: CGFloat
-    @State private var tilt: CGSize = .zero
-    @State private var appeared = false
-
-    var body: some View {
-        ZStack {
-            Ellipse()
-                .fill(.black.opacity(0.85))
-                .frame(width: height * 1.5, height: height * 0.12)
-                .blur(radius: 12)
-                .offset(x: -tilt.width * 0.15, y: height * 0.40)
-            image
-                .resizable()
-                .scaledToFit()
-                .frame(height: height * 0.92)
-                .rotation3DEffect(.degrees(Double(tilt.width) / 6), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-                .rotation3DEffect(.degrees(Double(-tilt.height) / 12), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
-                .scaleEffect(appeared ? 1 : 0.92)
-                .opacity(appeared ? 1 : 0)
-        }
-        .contentShape(.rect)
-        .gesture(
-            DragGesture(minimumDistance: 4)
-                .onChanged { v in
-                    tilt = CGSize(width: max(-140, min(140, v.translation.width)), height: max(-80, min(80, v.translation.height)))
-                }
-                .onEnded { _ in withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { tilt = .zero } }
-        )
-        .onAppear { withAnimation(.smooth(duration: 0.6)) { appeared = true } }
     }
 }
 

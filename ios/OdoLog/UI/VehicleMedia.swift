@@ -1,6 +1,8 @@
 import SwiftUI
 import SceneKit
 import UniformTypeIdentifiers
+import Vision
+import CoreImage
 
 /// Per-vehicle photo and 3D model, stored on this device (not synced).
 enum VehicleMedia {
@@ -13,6 +15,18 @@ enum VehicleMedia {
     }
 
     static func photoURL(_ id: String) -> URL { dir.appending(path: "\(id).jpg") }
+    /// Background-removed version of the photo, when the cut-out worked.
+    static func cutoutURL(_ id: String) -> URL { dir.appending(path: "\(id)-cutout.png") }
+
+    /// Studio cut-outs that ship with the app, matched by vehicle name or make.
+    static let bundled: [(keyword: String, asset: String)] = [
+        ("i20", "CarI20"),
+    ]
+
+    static func bundledAsset(for vehicle: Vehicle) -> String? {
+        let text = "\(vehicle.name) \(vehicle.make ?? "")".lowercased()
+        return bundled.first { text.contains($0.keyword) }?.asset
+    }
 
     static func modelURL(_ id: String) -> URL? {
         let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
@@ -20,13 +34,37 @@ enum VehicleMedia {
     }
 
     static func photo(_ id: String) -> UIImage? { UIImage(contentsOfFile: photoURL(id).path) }
+    static func cutout(_ id: String) -> UIImage? { UIImage(contentsOfFile: cutoutURL(id).path) }
 
-    static func savePhoto(_ data: Data, for id: String) throws {
+    /// Saves the photo and, when Vision can find the vehicle, a transparent cut-out of it.
+    static func savePhoto(_ data: Data, for id: String) async throws {
         guard let img = UIImage(data: data), let jpg = img.jpegData(compressionQuality: 0.85) else { return }
         try jpg.write(to: photoURL(id), options: .atomic)
+        try? FileManager.default.removeItem(at: cutoutURL(id))
+        let cut = await Task.detached(priority: .userInitiated) { removeBackground(img) }.value
+        if let png = cut?.pngData() { try png.write(to: cutoutURL(id), options: .atomic) }
     }
 
-    static func removePhoto(_ id: String) { try? FileManager.default.removeItem(at: photoURL(id)) }
+    static func removePhoto(_ id: String) {
+        try? FileManager.default.removeItem(at: photoURL(id))
+        try? FileManager.default.removeItem(at: cutoutURL(id))
+    }
+
+    /// Lifts the main subject out of the photo (same tech as Photos' "Lift subject").
+    nonisolated static func removeBackground(_ image: UIImage) -> UIImage? {
+        // Redraw so orientation is baked in.
+        let upright = UIGraphicsImageRenderer(size: image.size).image { _ in image.draw(at: .zero) }
+        guard let cg = upright.cgImage else { return nil }
+        let handler = VNImageRequestHandler(cgImage: cg)
+        let request = VNGenerateForegroundInstanceMaskRequest()
+        guard (try? handler.perform([request])) != nil,
+              let result = request.results?.first,
+              let buffer = try? result.generateMaskedImage(ofInstances: result.allInstances, from: handler, croppedToInstancesExtent: true)
+        else { return nil }
+        let ci = CIImage(cvPixelBuffer: buffer)
+        guard let out = CIContext().createCGImage(ci, from: ci.extent) else { return nil }
+        return UIImage(cgImage: out)
+    }
 
     static func importModel(from source: URL, for id: String) throws {
         let scoped = source.startAccessingSecurityScopedResource()

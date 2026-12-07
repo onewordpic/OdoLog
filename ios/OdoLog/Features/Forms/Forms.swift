@@ -45,11 +45,20 @@ struct FormChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(Theme.background)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                // Number pads have no return key, so give them a way out.
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
+                    .fontWeight(.semibold)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if busy { ProgressView() } else {
                         Button("Save") {
@@ -123,6 +132,7 @@ struct VehicleForm: View {
     @State private var v: Vehicle
     @State private var photoItem: PhotosPickerItem?
     @State private var importingModel = false
+    @State private var processingPhoto = false
     @State private var mediaError: String?
 
     init(existing: Vehicle?) {
@@ -156,7 +166,10 @@ struct VehicleForm: View {
             }
             Section {
                 PhotosPicker(selection: $photoItem, matching: .images) {
-                    Label(VehicleMedia.photo(v.id) == nil ? "Choose photo" : "Replace photo", systemImage: "photo")
+                    HStack {
+                        Label(VehicleMedia.photo(v.id) == nil ? "Choose photo" : "Replace photo", systemImage: "photo")
+                        if processingPhoto { Spacer(); ProgressView() }
+                    }
                 }
                 Button { importingModel = true } label: {
                     Label(VehicleMedia.modelURL(v.id) == nil ? "Import 3D model" : "Replace 3D model", systemImage: "cube.transparent")
@@ -169,7 +182,7 @@ struct VehicleForm: View {
                 TextField("Or image URL", text: Binding($v.imageUrl, default: ""))
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             } header: { Text("Look") } footer: {
-                Text("A 3D model (.usdz) shows as a turntable you can spin. Photos and models stay on this iPhone; the image URL syncs.")
+                Text("Photos are cut out from their background automatically, so a clear side or ¾ shot works best. A 3D model (.usdz) shows as a turntable. Both stay on this iPhone; the image URL syncs.")
             }
             Section("Documents") {
                 OptionalDateRow(label: "Insurance expiry", day: $v.insuranceExpiry)
@@ -185,7 +198,9 @@ struct VehicleForm: View {
             guard let item else { return }
             Task {
                 if let data = try? await item.loadTransferable(type: Data.self) {
-                    try? VehicleMedia.savePhoto(data, for: v.id)
+                    processingPhoto = true
+                    try? await VehicleMedia.savePhoto(data, for: v.id)
+                    processingPhoto = false
                     store.mediaVersion += 1
                 }
             }
