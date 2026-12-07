@@ -19,8 +19,14 @@ struct RecordedDrive {
     var maxSpeed: Double = 0
     var movingSeconds: Double = 0
     var startOdo: Double?
+    /// Highest boost above atmospheric pressure, in kPa (needs the intake pressure PID).
+    var maxBoost: Double?
+    var maxCoolant: Double?
+    /// Engine running but not moving.
+    var idleSeconds: Double = 0
+    var endedAt: Date?
 
-    var duration: TimeInterval { Date().timeIntervalSince(startedAt) }
+    var duration: TimeInterval { (endedAt ?? Date()).timeIntervalSince(startedAt) }
     var averageSpeed: Double { movingSeconds > 0 ? distanceKm / (movingSeconds / 3600) : 0 }
     var kmPerLitre: Double? { hasFuelData && fuelLitres > 0.01 ? distanceKm / fuelLitres : nil }
 }
@@ -71,9 +77,15 @@ final class OBDSession {
     var gear: String? { gears.gear(speed: values[.speed], rpm: values[.rpm]) }
     var learnedGearCount: Int { gears.learnedGearCount }
 
+    /// Intake pressure above the outside air (negative is vacuum). Uses the barometric
+    /// PID when the car has it, otherwise sea-level pressure.
+    var boost: Double? {
+        values[.intakeMAP].map { $0 - (values[.baroPressure] ?? 101.3) }
+    }
+
     /// Fast PIDs every cycle; slow ones every few cycles.
     private let fastPIDs: [PID] = [.speed, .rpm, .throttle, .engineLoad, .maf, .fuelRate]
-    private let slowPIDs: [PID] = [.coolantTemp, .fuelLevel, .moduleVoltage, .intakeTemp, .oilTemp, .ambientTemp, .intakeMAP, .odometer, .distanceSinceClear]
+    private let slowPIDs: [PID] = [.coolantTemp, .fuelLevel, .moduleVoltage, .intakeTemp, .oilTemp, .ambientTemp, .intakeMAP, .odometer, .distanceSinceClear, .baroPressure]
 
     // MARK: Connection
 
@@ -130,6 +142,7 @@ final class OBDSession {
             vin = await elm.readVIN()
             values = [:]
             status = .live
+            HACarSync.shared.obdConnectionChanged()
             UIApplication.shared.isIdleTimerDisabled = true
             startPolling()
             await scanCodes()
@@ -150,6 +163,7 @@ final class OBDSession {
         status = .disconnected
         UIApplication.shared.isIdleTimerDisabled = false
         persistReadings()
+        HACarSync.shared.obdConnectionChanged()
         if !DriveLiveActivity.dashboardOpen { DriveLiveActivity.end() }
     }
 
@@ -161,6 +175,7 @@ final class OBDSession {
         UIApplication.shared.isIdleTimerDisabled = false
         status = .failed("Lost connection to the adapter.")
         onDrop?()
+        HACarSync.shared.obdConnectionChanged()
         if drive == nil, !DriveLiveActivity.dashboardOpen { DriveLiveActivity.end() }
     }
 
@@ -185,6 +200,7 @@ final class OBDSession {
                     self.learnGear()
                     self.integrateDrive()
                     self.onSample?()
+                    HACarSync.shared.obdSampled(self)
                     self.pushLiveActivity()
                     cycle += 1
                 }
@@ -213,6 +229,9 @@ final class OBDSession {
         d.distanceKm += speed * dt / 3600
         if speed > 1 { d.movingSeconds += dt }
         d.maxSpeed = max(d.maxSpeed, speed)
+        if speed < 2, (values[.rpm] ?? 0) > 300 { d.idleSeconds += dt }
+        if let coolant = values[.coolantTemp] { d.maxCoolant = max(d.maxCoolant ?? coolant, coolant) }
+        if let boost { d.maxBoost = max(d.maxBoost ?? boost, boost) }
         if let rate = values[.fuelRate] {
             d.fuelLitres += rate * dt / 3600
             d.hasFuelData = true
@@ -294,6 +313,11 @@ final class OBDSession {
             if !DriveLiveActivity.dashboardOpen { DriveLiveActivity.end() }
         }
         persistReadings()
+        if var finished = drive {
+            finished.endedAt = .now
+            drive = finished
+            HACarSync.shared.driveFinished(finished, vehicleID: vehicleId)
+        }
         return drive
     }
 

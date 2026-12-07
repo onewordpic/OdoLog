@@ -61,3 +61,41 @@ struct HomeAssistantOutboxTests {
         #expect(HAMobileAppClient.baseURL(from: "") == nil)
     }
 }
+
+struct HomeAssistantCarStateTests {
+    private typealias S = HACarStateTracker.Sample
+
+    @Test func batteryAtStartIsTheLastEngineOffReading() {
+        var t = HACarStateTracker()
+        let t0 = Date()
+        t.update(S(speed: 0, rpm: 0, voltage: 12.6), now: t0)
+        t.update(S(speed: 0, rpm: 0, voltage: 12.1), now: t0.addingTimeInterval(1))
+        t.update(S(speed: 0, rpm: 850, voltage: 13.0), now: t0.addingTimeInterval(2))
+        #expect(t.batteryAtStart == 12.1)
+        #expect(t.batteryRunning == nil) // not settled yet
+        #expect(t.lowBattery == true)
+        t.update(S(speed: 0, rpm: 850, voltage: 14.2), now: t0.addingTimeInterval(70))
+        #expect(t.batteryRunning == 14.2)
+    }
+
+    @Test func turboCooldownAfterHardPullThenIdle() {
+        var t = HACarStateTracker()
+        let t0 = Date()
+        t.update(S(speed: 60, rpm: 3500, boost: 60), now: t0)
+        let idle = S(speed: 0, rpm: 800, boost: -60)
+        t.update(idle, now: t0.addingTimeInterval(20))
+        #expect(t.carState(idle) == .idling)
+        #expect(t.turboCooldown(idle, now: t0.addingTimeInterval(30)))
+        #expect(!t.turboCooldown(idle, now: t0.addingTimeInterval(20 + 91)))
+    }
+
+    @Test func noCooldownWithoutHardPull() {
+        var t = HACarStateTracker()
+        let t0 = Date()
+        t.update(S(speed: 40, rpm: 2000, load: 40, boost: -20), now: t0)
+        let idle = S(speed: 0, rpm: 800, coolant: 80)
+        t.update(idle, now: t0.addingTimeInterval(5))
+        #expect(!t.turboCooldown(idle, now: t0.addingTimeInterval(10)))
+        #expect(t.warmedUp(idle) == true)
+    }
+}

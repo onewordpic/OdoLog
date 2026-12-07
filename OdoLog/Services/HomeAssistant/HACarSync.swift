@@ -230,6 +230,15 @@ final class HACarSync {
 
     private func refreshAll(force: Bool) {
         refreshParked(force: force)
+        guard isActive else { return }
+        let obd = OBDSession.shared
+        let ours = obdIsOurCar && obd.status.isConnected
+        if groups.contains(.state), ours || !obd.status.isConnected {
+            enqueue(.info, HACarSensors.state(obd, tracker: tracker), force: force)
+        }
+        if groups.contains(.live), ours {
+            enqueue(.live, HACarSensors.live(obd), force: force)
+        }
     }
 
     private func refreshParked(force: Bool) {
@@ -241,7 +250,73 @@ final class HACarSync {
             enqueue(.info, HACarSensors.odometer(store: store, vehicle: vehicle, obd: .shared), force: force)
         }
         if groups.contains(.health) {
-            enqueue(.info, HACarSensors.care(store: store, vehicle: vehicle, care: .shared), force: force)
+            var health = HACarSensors.care(store: store, vehicle: vehicle, care: .shared) + HACarSensors.battery(tracker)
+            if obdIsOurCar { health += HACarSensors.troubleCodes(.shared) }
+            enqueue(.info, health, force: force)
+        }
+    }
+
+    // MARK: OBD
+
+    @ObservationIgnored private var tracker = HACarStateTracker.load()
+    @ObservationIgnored private var lastLiveAt = Date.distantPast
+    @ObservationIgnored private var lastTrackerSave = Date.distantPast
+
+    /// The adapter is connected to the registered car (not a bike or another car).
+    private var obdIsOurCar: Bool {
+        guard let registration else { return false }
+        return OBDSession.shared.vehicleId == registration.vehicleID
+    }
+
+    /// Every OBD polling cycle. State changes (parked → driving, warm-up done…) go out at
+    /// once; readings, battery and odometer are batched every `intervalSeconds`.
+    func obdSampled(_ obd: OBDSession, now: Date = .now) {
+        guard isActive, obdIsOurCar else { return }
+        let previousStart = tracker.batteryAtStartDate
+        tracker.update(HACarSensors.sample(obd), now: now)
+        if tracker.batteryAtStartDate != previousStart || now.timeIntervalSince(lastTrackerSave) > 60 {
+            tracker.save()
+            lastTrackerSave = now
+        }
+        if groups.contains(.state) {
+            enqueue(.info, HACarSensors.state(obd, tracker: tracker, now: now), now: now)
+        }
+        guard now.timeIntervalSince(lastLiveAt) >= Double(intervalSeconds) else { return }
+        lastLiveAt = now
+        var batch: [HASensor] = []
+        if groups.contains(.live) { batch += HACarSensors.live(obd) }
+        if groups.contains(.health) { batch += HACarSensors.battery(tracker) + HACarSensors.troubleCodes(obd) }
+        if groups.contains(.odometer), let store, let vehicle = registeredVehicle {
+            batch += HACarSensors.odometer(store: store, vehicle: vehicle, obd: obd)
+        }
+        enqueue(.live, batch, now: now)
+    }
+
+    /// The adapter connected or went away. On disconnect, live readings are marked
+    /// unavailable instead of freezing on their last value.
+    func obdConnectionChanged() {
+        let obd = OBDSession.shared
+        guard isActive, obdIsOurCar else { return }
+        lastLiveAt = .distantPast
+        var sensors: [HASensor] = []
+        if !obd.status.isConnected {
+            tracker.disconnected()
+            tracker.save()
+            if groups.contains(.live) {
+                sensors += HACarSensors.liveUnavailable().filter { isRegistered($0.uniqueID) }
+            }
+        }
+        if groups.contains(.state) { sensors += HACarSensors.state(obd, tracker: tracker) }
+        enqueue(.info, sensors)
+        if !obd.status.isConnected { refreshParked(force: false) }
+    }
+
+    /// A recorded drive ended (auto or by hand).
+    func driveFinished(_ drive: RecordedDrive, vehicleID: UUID?) {
+        guard isActive, let registration, vehicleID == registration.vehicleID,
+              drive.distanceKm >= AutoDrive.minimumKm else { return }
+        if groups.contains(.trips) {
+            enqueue(.trip, HACarSensors.trip(drive), force: true)
         }
     }
 
@@ -289,7 +364,15 @@ final class HACarSync {
             flushing = false
             queuedCount = outbox.count
         }
-        if outbox.dropStale() > 0 { outbox.save() }
+        let staleIDs = outbox.items
+            .filter { $0.kind == .live && Date().timeIntervalSince($0.createdAt) > HAOutbox.liveMaxAge }
+            .flatMap { $0.sensors.map(\.uniqueID) }
+        if outbox.dropStale() > 0 {
+            outbox.save()
+            // Those values never arrived, so let them go out again next time.
+            for id in staleIDs { fingerprints[id] = nil }
+            defaults.set(fingerprints, forKey: Key.fingerprints)
+        }
         while let item = outbox.first {
             do {
                 try await deliver(item, reg: reg, base: base)

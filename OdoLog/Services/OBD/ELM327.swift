@@ -12,6 +12,7 @@ enum PID: String, CaseIterable, Identifiable {
     case throttle = "11"
     case runTime = "1F"
     case distanceSinceClear = "31"
+    case baroPressure = "33"
     case fuelLevel = "2F"
     case moduleVoltage = "42"
     case ambientTemp = "46"
@@ -34,6 +35,7 @@ enum PID: String, CaseIterable, Identifiable {
         case .throttle: "Throttle"
         case .runTime: "Run time"
         case .distanceSinceClear: "Since codes cleared"
+        case .baroPressure: "Barometric"
         case .fuelLevel: "Fuel level"
         case .moduleVoltage: "Battery"
         case .ambientTemp: "Outside"
@@ -47,7 +49,7 @@ enum PID: String, CaseIterable, Identifiable {
         switch self {
         case .engineLoad, .throttle, .fuelLevel: "%"
         case .coolantTemp, .intakeTemp, .ambientTemp, .oilTemp: "°C"
-        case .intakeMAP: "kPa"
+        case .intakeMAP, .baroPressure: "kPa"
         case .rpm: "rpm"
         case .speed: "km/h"
         case .maf: "g/s"
@@ -70,6 +72,7 @@ enum PID: String, CaseIterable, Identifiable {
         case .throttle: "pedal.accelerator"
         case .runTime: "timer"
         case .distanceSinceClear: "road.lanes"
+        case .baroPressure: "barometer"
         case .fuelLevel: "fuelpump.fill"
         case .moduleVoltage: "minus.plus.batteryblock.fill"
         case .ambientTemp: "sun.max.fill"
@@ -87,6 +90,7 @@ enum PID: String, CaseIterable, Identifiable {
         case .coolantTemp, .oilTemp: 40...130
         case .moduleVoltage: 10...16
         case .intakeMAP: 0...255
+        case .baroPressure: 60...110
         case .maf: 0...200
         case .fuelRate: 0...30
         default: 0...100
@@ -99,7 +103,7 @@ enum PID: String, CaseIterable, Identifiable {
         switch self {
         case .engineLoad, .throttle, .fuelLevel: return a(0).map { $0 * 100 / 255 }
         case .coolantTemp, .intakeTemp, .ambientTemp, .oilTemp: return a(0).map { $0 - 40 }
-        case .intakeMAP, .speed: return a(0)
+        case .intakeMAP, .baroPressure, .speed: return a(0)
         case .rpm: guard let x = a(0), let y = a(1) else { return nil }; return (256 * x + y) / 4
         case .maf: guard let x = a(0), let y = a(1) else { return nil }; return (256 * x + y) / 100
         case .runTime, .distanceSinceClear: guard let x = a(0), let y = a(1) else { return nil }; return 256 * x + y
