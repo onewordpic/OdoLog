@@ -63,12 +63,14 @@ struct RootView: View {
             KeyboardDismisser.shared.install()
             store.attach(modelContext: modelContext)
             AutoDrive.shared.start(store: store)
+            HACarSync.shared.start(store: store)
             refreshQuickActions()
             openPendingQuickActionIfNeeded()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 AutoDrive.shared.start(store: store)
+                HACarSync.shared.start(store: store)
                 refreshQuickActions()
                 openPendingQuickActionIfNeeded()
                 // Defer reminders off the first frames so Garage stays responsive.

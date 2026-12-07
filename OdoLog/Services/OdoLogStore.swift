@@ -946,6 +946,7 @@ final class OdoLogStore {
         UserDefaults.standard.set(odo, forKey: "odolog.reserve.\(vehicleId.uuidString)")
         reserveRevision += 1
         HomeAssistantSync.shared.schedule(from: self)
+        HACarSync.shared.schedule(from: self)
         appendReserveEvent(
             ReserveEvent(
                 vehicleId: vehicleId,
@@ -970,6 +971,7 @@ final class OdoLogStore {
         UserDefaults.standard.removeObject(forKey: "odolog.reserve.\(vehicleId.uuidString)")
         reserveRevision += 1
         HomeAssistantSync.shared.schedule(from: self)
+        HACarSync.shared.schedule(from: self)
         guard previous != nil else { return }
         let resolvedOdo = odo ?? previous ?? lastOdo(for: vehicleId) ?? 0
         guard resolvedOdo > 0 else { return }
@@ -1051,6 +1053,7 @@ final class OdoLogStore {
         }
         reserveRevision += 1
         HomeAssistantSync.shared.schedule(from: self)
+        HACarSync.shared.schedule(from: self)
     }
 
     func kmpl(for vehicleId: UUID) -> Double? {
@@ -2137,6 +2140,7 @@ final class OdoLogStore {
             count: sorted.count
         )
         HomeAssistantSync.shared.schedule(from: self)
+        HACarSync.shared.schedule(from: self)
     }
 
     private func deleteLocalVehicle(id: UUID, context: ModelContext) throws {
