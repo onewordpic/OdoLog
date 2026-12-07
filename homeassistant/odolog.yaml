@@ -7,7 +7,7 @@
 #    long random id, e.g. the output of:  openssl rand -hex 16
 # 2. Restart Home Assistant (or Developer tools ▸ YAML ▸ reload Template entities and
 #    Automations).
-# 3. In OdoLog go to Settings ▸ Advanced ▸ Home Assistant, paste the webhook URL,
+# 3. In OdoLog go to Settings ▸ Advanced ▸ Home Assistant ▸ Webhook (older), paste the webhook URL,
 #    turn it on and tap "Send now":
 #
 #      https://<your-home-assistant>/api/webhook/CHANGE-ME-odolog-webhook-id

@@ -7,7 +7,7 @@ OdoLog is an iOS app built with Swift and SwiftUI that tracks the real fuel effi
 ## ✨ What's new in 1.3.1
 
 - **Reserve button** on the Home fuel card for cars and bikes: tap it when the low-fuel light comes on or you hit reserve, and the fuel bar, Drive gauge and km left switch to a reserve countdown.
-- **Home Assistant:** send each vehicle's last fill and its cost, monthly spend, km/L and km to empty to your Home Assistant.
+- **Home Assistant:** your car as a Home Assistant device with live OBD, trips, fuel, odometer, health and optional parked location; or the older webhook with each vehicle's fuel stats.
 - **Build it yourself:** OdoLog is no longer shipped as an `.ipa`; build your own with one script (below).
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
@@ -70,7 +70,31 @@ Prefer Xcode? Open `OdoLog.xcodeproj`, pick your own team under Signing & Capabi
 
 ## 🏠 Home Assistant
 
-OdoLog can push fuel stats to [Home Assistant](https://www.home-assistant.io) whenever they change.
+### Your car as a device (recommended)
+
+OdoLog registers your car with Home Assistant's Mobile App integration, so it shows up as one device (for example "Hyundai i20") with units, device classes and icons. No YAML needed.
+
+1. In Home Assistant open your profile ▸ **Security** ▸ **Long-lived access tokens** ▸ **Create token**.
+2. In OdoLog open **Settings ▸ Advanced ▸ Home Assistant**, enter your Home Assistant address (one the phone can reach away from home), paste the token, tap **Register car** and turn on **Share with Home Assistant**.
+3. Choose what to share and tap **Send test**. The device appears under **Settings ▸ Devices & services ▸ Mobile App**.
+
+Entity ids are the device name followed by the sensor name. With a car called "Hyundai i20" you get:
+
+| Group | Entities |
+| --- | --- |
+| Live OBD (every 15 s while connected) | `sensor.hyundai_i20_speed`, `_rpm`, `_throttle`, `_engine_load`, `_boost`, `_intake_pressure`, `_barometric_pressure`, `_coolant_temperature`, `_intake_air_temperature`, `_air_flow`, `_battery_voltage`, `_fuel_level`, `_oil_temperature`, `_outside_temperature`, `_fuel_rate`, `_engine_run_time`, `_distance_since_codes_cleared`, `_gear` |
+| Car state | `sensor.hyundai_i20_car_state` (parked / ignition_on / idling / driving), `binary_sensor.hyundai_i20_engine_running`, `_warm_up_done`, `_turbo_cool_down`, `_obd_connected` |
+| Trip summary (when a drive ends) | `sensor.hyundai_i20_last_trip_distance`, `_last_trip_duration`, `_last_trip_average_speed`, `_last_trip_top_speed`, `_last_trip_max_boost`, `_last_trip_max_coolant`, `_last_trip_idle_time`, `_last_trip_fuel_used`, `_last_trip_mileage`, `_last_trip_start`, `_last_trip_end` |
+| Fuel and costs | `sensor.hyundai_i20_last_refuel_litres`, `_last_refuel_cost`, `_last_refuel_odometer`, `_last_refuel_date`, `_mileage`, `_range`, `_fuel_left`, `_tank_level`, `_fuel_spend_this_month`, `_cost_per_km` |
+| Odometer | `sensor.hyundai_i20_odometer`, `_last_logged_odometer`, `_distance_since_fill` |
+| Health | `sensor.hyundai_i20_battery_at_start`, `_battery_while_running`, `binary_sensor.hyundai_i20_low_battery`, `sensor.hyundai_i20_trouble_codes`, `_next_service`, `_next_service_due`, `_next_document_expiry` |
+| Parked location (off by default) | `device_tracker.hyundai_i20` |
+
+Live sensors only appear once your car reports them, and go unavailable when the adapter disconnects. Every update carries a `measured_at` attribute, which matters for updates sent late after being offline.
+
+### Webhook (older)
+
+OdoLog can also push fuel stats for every vehicle to a webhook whenever they change. It keeps working alongside the device.
 
 1. Copy [`homeassistant/odolog.yaml`](homeassistant/odolog.yaml) to `<config>/packages/odolog.yaml` and make sure `configuration.yaml` has:
    ```yaml
@@ -78,6 +102,6 @@ OdoLog can push fuel stats to [Home Assistant](https://www.home-assistant.io) wh
      packages: !include_dir_named packages
    ```
 2. Replace `CHANGE-ME-odolog-webhook-id` (it appears twice) with a long random id, for example from `openssl rand -hex 16`, then restart Home Assistant.
-3. In OdoLog open **Settings ▸ Advanced ▸ Home Assistant**, paste `https://<your-home-assistant>/api/webhook/<your-id>`, turn it on and tap **Send now**.
+3. In OdoLog open **Settings ▸ Advanced ▸ Home Assistant**, scroll to **Webhook (older)**, paste `https://<your-home-assistant>/api/webhook/<your-id>`, turn it on and tap **Send now**.
 
 You get `sensor.odolog_*` sensors for the last refuel cost, date, litres and price, fuel spend this month, distance to empty, fuel left, tank level, mileage and odometer, plus a notification below 60 km to empty. The sensors follow the vehicle Log fuel opens on; the YAML explains how to pin one vehicle. The webhook id works like a password, so keep it private.

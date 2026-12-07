@@ -16,6 +16,22 @@ private struct ChangelogGroup: Identifiable {
 struct ChangelogView: View {
     private let releases: [ChangelogRelease] = [
         ChangelogRelease(
+            date: "7 December 2026",
+            title: "Your car in Home Assistant",
+            groups: [
+                ChangelogGroup(title: "Home Assistant", items: [
+                    "Your car now shows up in Home Assistant as its own device, named after it, with proper units and icons. No YAML needed: in Settings ▸ Advanced ▸ Home Assistant, enter your Home Assistant address, paste a long-lived token once and tap Register car.",
+                    "Live OBD while you drive: speed, RPM, throttle, engine load, boost, temperatures, air flow, battery voltage and every other reading your adapter supports, sent in one batch every 15 seconds (you can change it).",
+                    "Car state: parked, idling or driving, engine running, warm-up done, turbo cool-down and OBD connected, as soon as they change. When the adapter disconnects, live readings show as unavailable instead of freezing.",
+                    "A trip summary when each drive ends: distance, time, average and top speed, max boost, max coolant, idle time, and start and end.",
+                    "Fuel and costs, odometer and distance since your last fill, battery at start and while running with a low-battery warning, trouble codes, next service and document expiry.",
+                    "Optional parked location for a Home Assistant map (off by default; needs “Always” location access).",
+                    "Turn each group on or off, send a test, and see when it last synced. Updates made offline wait and go out in order; live readings older than 10 minutes are dropped, trips and fills are always kept. Nothing is sent while parked unless something changes.",
+                    "The older webhook still works, so your existing automations keep running.",
+                ]),
+            ]
+        ),
+        ChangelogRelease(
             date: "2 December 2026",
             title: "1.3.1 — Reserve & Home Assistant",
             groups: [
