@@ -14,6 +14,8 @@
     </array>
     <key>NSSupportsLiveActivities</key>
     <true/>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>If you turn on Parked location for Home Assistant, OdoLog notes where your car is when a trip ends, even with OdoLog in the background, and sends it only to your Home Assistant.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>OdoLog uses your location while Dashboard is open to show GPS speed and estimate trip distance.</string>
 	<key>CFBundleDocumentTypes</key>

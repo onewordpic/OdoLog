@@ -318,6 +318,12 @@ final class HACarSync {
         if groups.contains(.trips) {
             enqueue(.trip, HACarSensors.trip(drive), force: true)
         }
+        if groups.contains(.location) {
+            Task {
+                guard let fix = await HAParkedLocation.shared.currentLocation() else { return }
+                enqueue(.location, [], location: fix)
+            }
+        }
     }
 
     // MARK: Queue
