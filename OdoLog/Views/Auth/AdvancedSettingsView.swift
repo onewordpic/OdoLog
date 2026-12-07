@@ -63,7 +63,15 @@ struct AdvancedSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            HomeAssistantSection()
+            Section {
+                NavigationLink {
+                    HomeAssistantSettingsView()
+                } label: {
+                    LabeledContent("Home Assistant", value: HACarSync.shared.isEnabled && HACarSync.shared.registration != nil ? "On" : "Off")
+                }
+            } footer: {
+                Text("Share your car with Home Assistant as a device: live OBD, trips, fuel, health and more.")
+            }
 
             Section {
                 Text("Export a JSON backup or CSV from Settings → Your data before resetting. This cannot be undone.")
@@ -178,15 +186,16 @@ struct AdvancedSettingsView: View {
     }
 }
 
-/// Sends fills, spend and distance-to-empty to a Home Assistant webhook.
-private struct HomeAssistantSection: View {
+/// The older webhook: fills, spend and distance-to-empty for every vehicle. Kept so
+/// automations built on it keep working.
+struct HomeAssistantSection: View {
     @Environment(OdoLogStore.self) private var store
     @Bindable private var sync = HomeAssistantSync.shared
     @State private var isSending = false
 
     var body: some View {
         Section {
-            Toggle("Send to Home Assistant", isOn: $sync.isEnabled)
+            Toggle("Send to webhook", isOn: $sync.isEnabled)
             TextField("https://…/api/webhook/…", text: $sync.webhookURL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -205,9 +214,9 @@ private struct HomeAssistantSection: View {
                     .font(.footnote)
             }
         } header: {
-            Text("Home Assistant")
+            Text("Webhook (older)")
         } footer: {
-            Text("Posts each vehicle's last fill and its cost, monthly spend, km/L and km to empty to this webhook whenever they change. Nothing is sent while this is off.")
+            Text("Posts each vehicle's last fill and its cost, monthly spend, km/L and km to empty to this webhook whenever they change. Keep it on while your automations still use it; it runs alongside the car device.")
         }
         .onChange(of: sync.isEnabled) { _, on in
             if on { sync.schedule(from: store) }
